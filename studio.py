@@ -387,6 +387,8 @@ def upload(d, s, public_at):
 TIMES = [19]          # hours in Dhaka at which a short goes public; [13, 20] makes two a day
 def cloud_day(minutes=None):
     """One day's work in the cloud: write, check, make, send, remember."""
+    c = settings()
+    if not (c['gemini_key'] and c['cf_token'] and c['yt']): return print('The secret SHAKYNTO_SETTINGS is missing or not finished. Nothing was made.')
     now = datetime.datetime.now(datetime.timezone.utc); dhaka = now + datetime.timedelta(hours=6); log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
     if minutes is None:
         while sum(x['day'] == dhaka.date().isoformat() for x in log) < len(TIMES): log.append(one(1, TIMES[sum(x['day'] == dhaka.date().isoformat() for x in log)], now, dhaka, log))
