@@ -1,0 +1,5 @@
+settings.json
+client_secret*.json
+videos/
+.venv/
+__pycache__/
