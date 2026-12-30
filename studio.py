@@ -486,7 +486,19 @@ def daily():
         if c['auto'] and c['gemini_key'] and c['cf_token'] and not JOB['on'] and n < 3 and (n == 0 or time.time() - tried[2] > 3600) and not list(OUT.glob(today + '*/video.mp4')):
             JOB['tried'] = (today, n + 1, time.time()); job(lambda: make(write_story('', '', c['format'], c['minutes'])))
         time.sleep(60)
-if __name__ == '__main__' and '--daily' in sys.argv:
+def fb_check():
+    """Check the Facebook secrets without posting anything: which Page, and whether the key lasts and may post."""
+    c = fb_settings()
+    if not (c and c.get('page') and c.get('token')): sys.exit('FB_PAGE_ID or FB_PAGE_TOKEN is missing.')
+    p = json.loads(http(FB + c['page'] + '?' + urllib.parse.urlencode(dict(fields='name', access_token=c['token'])), {}, None))
+    print('Page:', p.get('name'), p.get('id'))
+    try:
+        t = json.loads(http(FB + 'debug_token?' + urllib.parse.urlencode(dict(input_token=c['token'], access_token=c['token'])), {}, None))['data']
+        print('Key type:', t.get('type'), '| valid:', t.get('is_valid'), '| expires:', 'never' if not t.get('expires_at') else datetime.datetime.fromtimestamp(t['expires_at'], datetime.timezone.utc).date(), '| may post:', 'pages_manage_posts' in t.get('scopes', []))
+    except RuntimeError as e: print('Could not read the key details:', e)
+if __name__ == '__main__' and '--fb-check' in sys.argv:
+    fb_check()
+elif __name__ == '__main__' and '--daily' in sys.argv:
     OUT.mkdir(exist_ok=True); m = os.environ.get('MINUTES'); cloud_day(float(m) if m else None)
 elif __name__ == '__main__':
     OUT.mkdir(exist_ok=True); threading.Thread(target=daily, daemon=True).start(); srv = ThreadingHTTPServer(('127.0.0.1', PORT), Web); print(f'Shakynto Studio: http://localhost:{PORT}\nKeep this window open while you work.')
