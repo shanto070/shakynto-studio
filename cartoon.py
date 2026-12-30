@@ -123,6 +123,19 @@ def place_office(cv, W, H, g, tod, t):
         rrect(cv, x, g - H * .1, W * .22, H * .025, 4, P('#c7a27c')); cv.drawRect(skia.Rect(x + 10, g - H * .075, x + 22, g), P('#8c6a4a')); cv.drawRect(skia.Rect(x + W * .22 - 22, g - H * .075, x + W * .22 - 10, g), P('#8c6a4a'))
         rrect(cv, x + W * .06, g - H * .2, W * .1, H * .09, 6, P('#2f3640')); rrect(cv, x + W * .065, g - H * .192, W * .09, H * .072, 4, P('#74b9ff' if (t * 2 + x) % 6 > 1 else '#a29bfe'))
     cv.drawCircle(W * .93, g - H * .14, H * .05, P('#3f8f3a')); rrect(cv, W * .91, g - H * .1, W * .04, H * .1, 4, P('#c0703a'))
+def place_cafe(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, g), grad(0, 0, 0, g, ['#ffeaa7', '#fdd9a0'])); cv.drawRect(skia.Rect(0, g, W, H), P('#a0816c'))
+    for i in range(0, int(W), 70): cv.drawRect(skia.Rect(i, g, i + 68, H), P('#967662', 0, 90 if (i // 70) % 2 else 0))
+    rrect(cv, W * .06, H * .1, W * .18, H * .3, 6, P('#636e72')); window(cv, W * .07, H * .12, W * .16, H * .26, tod, t, W, H)
+    for k, x in enumerate((W * .32, W * .52, W * .72)):
+        rrect(cv, x, H * .12, W * .12, H * .14, 4, P(['#fd79a8', '#74b9ff', '#55efc4'][k])); rrect(cv, x + W * .01, H * .135, W * .1, H * .11, 3, P('#ffffff', 0, 120))
+    rrect(cv, 0, g - H * .26, W, H * .03, 4, P('#6c5ce7', 0, 60))
+    for k in range(4):
+        x = W * (.3 + k * .18); rrect(cv, x, g - H * .2, W * .1, H * .08, 4, P('#2f3640')); rrect(cv, x + W * .006, g - H * .192, W * .088, H * .064, 3, P('#81ecec' if (t + k) % 5 > .5 else '#a29bfe'))
+        cv.drawRect(skia.Rect(x + W * .045, g - H * .12, x + W * .055, g - H * .1), P('#2f3640'))
+    rrect(cv, W * .26, g - H * .1, W * .74, H * .025, 4, P('#b88a5a')); cv.drawRect(skia.Rect(W * .28, g - H * .075, W * .29, g), P('#7a5230')); cv.drawRect(skia.Rect(W * .97, g - H * .075, W * .98, g), P('#7a5230'))
+    cx = W * .9; cv.drawLine(cx, 0, cx, H * .05, P('#555555', 4))
+    for k in range(3): ang = t * 7 + k * 2.094; cv.drawLine(cx, H * .05, cx + math.cos(ang) * W * .06, H * .05 + math.sin(ang) * H * .01, P('#6b6b6b', 8))
 def place_station(cv, W, H, g, tod, t):
     sky(cv, W, H, tod, t, 0, g * .8); cv.drawRect(skia.Rect(0, H * .1, W, H * .16), P('#7d4e3a'))
     for x in range(int(W * .08), int(W), int(W * .28)): cv.drawRect(skia.Rect(x, H * .16, x + 18, g), P('#8e5b43'))
@@ -169,7 +182,7 @@ def place_rooftop(cv, W, H, g, tod, t):
     cv.drawRect(skia.Rect(0, g - H * .05, W, g), P('#8d8d8d')); cv.drawRect(skia.Rect(0, g, W, H), P('#6d6d6d'))
     cv.drawLine(0, g - H * .12, W * .3, g - H * .12, P('#555555', 3)); cv.drawLine(W * .7, g - H * .12, W, g - H * .12, P('#555555', 3))
     for k in range(5): rrect(cv, W * .74 + k * 40, g - H * .12, 30, H * .06, 4, P(['#e84393', '#0984e3', '#fdcb6e', '#00b894', '#ffffff'][k]))
-PLACES = dict(room=place_room, home=place_home, street=place_street, village=place_village, office=place_office, station=place_station, school=place_school, stage=place_stage, market=place_market, rooftop=place_rooftop)
+PLACES = dict(room=place_room, home=place_home, street=place_street, village=place_village, office=place_office, cafe=lambda cv, W, H, g, tod, t: place_cafe(cv, W, H, g, tod, t), station=place_station, school=place_school, stage=place_stage, market=place_market, rooftop=place_rooftop)
 
 # ---------- people ----------
 SKIN = dict(light='#f6cfa9', medium='#e0a979', tan='#c98b5e', dark='#9c6644')
@@ -199,7 +212,7 @@ POSE = dict(   # upper and lower arm angles (degrees) for the front and back arm
 FACE = dict(neutral=(0, 'line'), happy=(0, 'smile'), sad=(-1, 'frown'), angry=(1, 'frown'), surprised=(-.6, 'o'), scared=(-1, 'o'), thinking=(.3, 'side'),
             crying=(-1, 'frown'), love=(0, 'smile'), proud=(.2, 'smile'), nervous=(-.7, 'wave'), confused=(.4, 'side'), sleepy=(0, 'line'))
 
-def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=None, seed=0):
+def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=None, seed=0, desk=False):
     """Draw one person with feet on (x, gy), h pixels tall. walk: a phase (radians) while walking, else None."""
     L = who; kid = L['age'] == 'child'; old = L['age'] == 'old'
     cv.save(); cv.translate(x, gy); s = h / 100; cv.scale(facing * s, s)
@@ -208,13 +221,23 @@ def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=Non
     cv.translate(shake, bob + jump + (breathe * .35 if walk is None else 0))
     cv.drawOval(skia.Rect(-16, -2.5 - bob - jump, 16, 2.5 - bob - jump), P('#000000', 0, 45))
     leg, torso = (30, 22) if kid else (38, 28); hip = -leg; sho = hip - torso + 2; hr = 15.5 if kid else 13.6; hy = sho - 4 - hr + 1
+    if prop == 'rickshaw': rickshaw(cv, -58, 0, t)
+    seat = leg * .55
+    if pose == 'sit':
+        if desk:
+            rrect(cv, 14, -seat - 14, 40, 3.5, 1.2, P('#a87a4f')); cv.drawRect(skia.Rect(48, -seat - 11, 51, 0), P('#7a5230'))
+            rrect(cv, 22, -seat - 34, 26, 18, 2, P('#2f3640')); rrect(cv, 24, -seat - 32, 22, 14, 1, P('#74b9ff' if (t * 1.5) % 4 > .4 else '#81ecec')); cv.drawRect(skia.Rect(33, -seat - 16, 36, -seat - 14), P('#2f3640'))
+            [cv.drawLine(26, -seat - 29 + k * 3, 26 + 8 + 10 * noise(k, int(t * 2)), -seat - 29 + k * 3, P('#ffffff', .8, 200)) for k in range(4)]
+        rrect(cv, -13, -seat, 24, 3.5, 1.2, P('#8c5a39')); cv.drawRect(skia.Rect(-12, -seat, -9.5, 0), P('#5e3a24')); cv.drawRect(skia.Rect(7.5, -seat, 10, 0), P('#5e3a24')); rrect(cv, -14, -seat - 24, 3.5, 25, 1.2, P('#8c5a39'))
+        cv.translate(0, leg - seat)
     if pose == 'sleep': hy += 2
     slump = 3 if emo in ('sad', 'crying') or pose == 'sad' else 0
     long = L['outfit'] in ('kameez', 'panjabi', 'saree', 'dress'); skin = L['skin']; pants = '#f4f1e8' if L['outfit'] == 'kameez' else L['bottom']
     # legs
     if pose == 'sit':
-        for dx in (3, -3): limb(cv, dx, hip + 6, math.radians(80), leg * .5, math.radians(-80), leg * .5, pants, 7.5)
-        hip += 6; sho += 6; hy += 6
+        for dx in (-2, 2):
+            k, e = limb(cv, dx, hip, math.radians(90), leg * .5, math.radians(-90), seat, skin if L['outfit'] == 'lungi' else pants, 7.5)
+            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else '#e84393'))
     else:
         for side, dx in ((1, 3.5), (-1, -3.5)):
             if walk is not None: a = math.sin(walk + (0 if side > 0 else math.pi)) * (.55 if pose == 'run' else .38); b = max(0, -math.sin(walk + (0 if side > 0 else math.pi))) * .9
@@ -314,6 +337,16 @@ def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=Non
         cv.restore()
     cv.restore()
 
+def rickshaw(cv, x, y, t):
+    """A Dhaka cycle rickshaw standing behind a person, in that person's units (100 = their height)."""
+    cv.save(); cv.translate(x, y)
+    for wx, r in ((-30, 15), (26, 11)):
+        cv.drawCircle(wx, -r, r, P(INK, 2.4)); [cv.drawLine(wx, -r, wx + math.cos(a + t) * r, -r + math.sin(a + t) * r, P('#7f8c8d', .6)) for a in np.linspace(0, 6.28, 9)]
+    cv.drawPath(path([(-30, -15), (26, -11), (14, -36)], False), P('#c0392b', 2.6)); rrect(cv, -44, -44, 30, 7, 2, P('#e74c3c')); rrect(cv, -44, -40, 30, 4, 1, P('#f1c40f'))
+    q = skia.Path(); q.moveTo(-46, -44); q.cubicTo(-48, -78, -14, -80, -12, -60); q.lineTo(-16, -44); q.close(); cv.drawPath(q, P('#2980b9')); cv.drawPath(q, P(INK, 1.2))
+    for k in range(3): cv.drawLine(-44 + k * 4, -70 + k * 6, -20 + k * 2, -66 + k * 5, P('#f1c40f', 1.4))
+    cv.drawLine(14, -36, 12, -46, P(INK, 2)); cv.drawLine(8, -46, 18, -46, P(INK, 2.2)); cv.restore()
+
 def bubble(cv, x, y, s, kind, t):
     """A small sign above a head: ! ? heart anger zzz idea."""
     pop = min(1, (t % 99) * 4); cv.save(); cv.translate(x, y); cv.scale(s * pop, s * pop)
@@ -381,8 +414,7 @@ def stage_frame(cv, W, H, plan, sc, t, T, env, cast):
         talking = p.get('id') == spk and env > .06
         if talking and pose == 'idle': pose = 'talk'
         size = hh * dict(child=.72, young=1, adult=1.02, old=.95)[L['age']]
-        if pose == 'sit': rrect(cv, xx - size * .2, g - size * .3, size * .4, size * .06, 6, P('#8c5a39')); cv.drawRect(skia.Rect(xx - size * .17, g - size * .26, xx - size * .14, g), P('#5e3a24')); cv.drawRect(skia.Rect(xx + size * .14, g - size * .26, xx + size * .17, g), P('#5e3a24'))
-        person(cv, L, xx, g - (size * .25 if pose == 'sit' else 0), size, 1 if face == 'right' else -1, pose, emo, t, min(1, env * 2.2) if talking else 0, walk, p.get('holds'), seed=k * 3 + 1)
+        person(cv, L, xx, g, size, 1 if face == 'right' else -1, pose, emo, t, min(1, env * 2.2) if talking else 0, walk, p.get('holds'), seed=k * 3 + 1, desk=place in ('office', 'school', 'cafe'))
         if place in OUTDOOR and tod == 'night': cv.drawRect(skia.Rect(xx - size * .35, g - size * 1.15, xx + size * .35, g + 5), P('#0b1030', 0, 0))
         sign = SIGN.get(emo)
         if sign and t > .3: bubble(cv, xx + (size * .14 if face == 'right' else -size * .14), g - size * 1.13, size / 55, sign, t - .3)
@@ -409,20 +441,24 @@ def frames(plan, du, env_at, W, H, cast):
 # ---------- the story and its staging ----------
 PLAN = '''You turn a Bangla story into a moving 2D cartoon. Here is the story as JSON: {story}
 Make one cast for the whole film and stage every scene. Use only these words:
-place: room, home, street, village, office, station, school, stage, market, rooftop. time: day, evening, night.
-action: idle, talk, walk_in, walk_out, walk, run_in, run_out, wave, point, phone, think, sad, cry, shocked, happy, angry, give, sit, hold, sleep.
+place: room, home, street, village, office, cafe, station, school, stage, market, rooftop (cafe is a small cyber cafe or shop with computers). time: day, evening, night.
+action: idle, talk, walk_in, walk_out, walk, run_in, run_out, wave, point, phone, think, sad, cry, shocked, happy, angry, give, sit, hold, sleep. A rickshaw puller can stand by his rickshaw with holds "rickshaw".
 emotion: neutral, happy, sad, angry, surprised, scared, thinking, crying, love, proud, nervous, confused, sleepy.
-at: far_left, left, center, right, far_right. camera: wide, close, push, pull, pan. fx: none, rain, sparkle, hearts, snow, flash. holds: none, phone, letter, ticket, book, gift, money, flower, cup, bag.
+at: far_left, left, center, right, far_right. camera: wide, close, push, pull, pan. fx: none, rain, sparkle, hearts, snow, flash. holds: none, phone, letter, ticket, book, gift, money, flower, cup, bag, rickshaw.
 People: gender m or f; age child, young, adult or old; skin light, medium, tan or dark; hair short, side, spiky, curly, long, ponytail, bun, hijab or bald;
 hair_color black, brown, grey or white; outfit shirt, tshirt, suit, school, panjabi, lungi, kameez, saree or dress; top_color and bottom_color as hex colours that suit them; glasses, beard, mustache true or false.
-Rules: one to three people in a scene, never two at the same "at"; the main character is in most scenes; the person whose words are said is "speaker" (or "narrator");
+Rules: one to three people in a scene, never two at the same "at"; the main character is in most scenes; "speaker" is the id (not the name) of the person whose own words are said in that scene, or "narrator";
 choose actions and emotions that show what the words say; use "close" when feelings matter, "wide" when a place is new; keep the same place for scenes that happen in one place.
 Return JSON only: {{"cast": [{{"id": short English id, "name": Bangla name, "gender", "age", "skin", "hair", "hair_color", "outfit", "top_color", "bottom_color", "glasses", "beard", "mustache"}}],
 "scenes": [{{"place", "time", "camera", "fx", "speaker", "people": [{{"id", "at", "action", "emotion", "holds"}}]}}]}} with exactly {n} scenes, in story order.'''
 def stage(s):
     st = S.ask_json(PLAN.format(story=json.dumps(dict(title=s['title'], scenes=[x['say'] for x in s['scenes']]), ensure_ascii=False), n=len(s['scenes'])), .7)
     cast = {p['id']: look(p) for p in st.get('cast', []) if p.get('id')}
+    names = {str(p.get('name', '')).strip(): p['id'] for p in st.get('cast', []) if p.get('id')}
     sc = st.get('scenes', [])[:len(s['scenes'])]
+    for x in sc:
+        k = str(x.get('speaker', '')).strip()
+        if k and k not in cast: x['speaker'] = names.get(k) or next((i for n, i in names.items() if n and (n in k or k in n)), 'narrator')
     while len(sc) < len(s['scenes']): sc.append(dict(sc[-1]) if sc else dict(place='room', people=[]))
     for a, b in zip(s['scenes'], sc): a.update(stage=b)
     return dict(cast=cast, scenes=sc)
@@ -447,7 +483,9 @@ def make(s, d):
     S.say('থাম্বনেল আর SEO'); S.thumbnail(s, d); S.seo(s, d); return d
 
 TOPIC = 'a funny or heart-touching everyday Bangladeshi story that people share: a dream, a family, friends, a small win against the odds, with a twist at the end'
-NOTE = 'Made as a 2D cartoon for YouTube and Facebook. The first sentence must stop people from scrolling, people should feel something, and the last line should make them share it and comment. Mostly the people\'s own spoken lines and a narrator, simple to show with people acting.'
+NOTE = ('Made as a 2D cartoon for YouTube and Facebook. A believable everyday story from Bangladesh, no science fiction, no magic, no disasters. '
+        'The first sentence must stop people from scrolling, people should feel something, and the last line should make them share it and comment. '
+        'Mostly a narrator plus a few short spoken lines by the people, easy to show with people acting in a room, home, street, village, office, cafe, station, school, stage, market or rooftop.')
 def preview(d):
     """A small copy and a few stills in the repo's preview folder, to look at before anything is posted."""
     p = S.HERE / 'preview'; p.mkdir(exist_ok=True)
