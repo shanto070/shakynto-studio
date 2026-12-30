@@ -18,8 +18,12 @@ on:
         type: boolean
         default: false
       topic:
-        description: "Story idea for that Facebook short (optional)"
+        description: "Story idea for that Facebook short or the cartoon (optional)"
         default: ""
+      cartoon:
+        description: "Make a moving 2D cartoon story instead (length and story idea above) and post it to YouTube and Facebook"
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: read      # lets a run fetch earlier runs' videos
@@ -32,8 +36,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
-      - run: python studio.py ${{ inputs.check_facebook && '--fb-check' || (inputs.facebook_now && '--facebook-now' || '--daily') }}
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 ${{ inputs.cartoon && 'skia-python==144.1' || '' }}
+      - if: ${{ !inputs.cartoon }}
+        run: python studio.py ${{ inputs.check_facebook && '--fb-check' || (inputs.facebook_now && '--facebook-now' || '--daily') }}
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}       # the Facebook Page to post to; empty means YouTube only
@@ -42,6 +47,14 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+      - if: ${{ inputs.cartoon }}
+        run: python cartoon.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          MINUTES: ${{ inputs.minutes }}
+          TOPIC: ${{ inputs.topic }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: video, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
