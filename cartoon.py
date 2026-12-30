@@ -1,0 +1,469 @@
+"""Shakynto Cartoon: a moving 2D cartoon story video, all in one go and free.
+Gemini writes the Bangla story and a staging plan, the voice and captions come from studio.py,
+and the people and places below are drawn by code, frame by frame: they walk, blink, talk and show feelings.
+Run once in the cloud: python cartoon.py  (TOPIC and MINUTES come from the run form)."""
+import datetime, json, math, os, random, sys
+from pathlib import Path
+import numpy as np, skia
+import studio as S
+
+# ---------- small helpers ----------
+def C(h, a=255):
+    h = h.lstrip('#'); return skia.ColorSetARGB(a, int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+def mix(a, b, u):
+    a, b = a.lstrip('#'), b.lstrip('#')
+    return '#' + ''.join(f'{round(int(a[i:i + 2], 16) * (1 - u) + int(b[i:i + 2], 16) * u):02x}' for i in (0, 2, 4))
+def P(color, stroke=0, a=255):
+    p = skia.Paint(AntiAlias=True, Color=C(color, a) if isinstance(color, str) else color)
+    if stroke:
+        p.setStyle(skia.Paint.kStroke_Style); p.setStrokeWidth(stroke); p.setStrokeCap(skia.Paint.kRound_Cap); p.setStrokeJoin(skia.Paint.kRound_Join)
+    return p
+def grad(x0, y0, x1, y1, cols):
+    p = skia.Paint(AntiAlias=True); p.setShader(skia.GradientShader.MakeLinear([skia.Point(x0, y0), skia.Point(x1, y1)], [C(c) for c in cols])); return p
+def path(pts, close=True):
+    q = skia.Path(); q.moveTo(*pts[0])
+    for x in pts[1:]: q.lineTo(*x)
+    if close: q.close()
+    return q
+def rrect(cv, x, y, w, h, r, paint): cv.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x, y, w, h), r, r), paint)
+def ink(cv, q, fill, line='#2b2230', lw=1.6):
+    cv.drawPath(q, P(fill)); cv.drawPath(q, P(line, lw))
+INK = '#2b2230'
+def noise(i, k=0): return (math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1
+
+# ---------- places ----------
+SKY = dict(day=('#8fd3ff', '#dff4ff'), evening=('#ff9a6b', '#ffd9a0'), night=('#141a3a', '#2c3a6b'))
+def sky(cv, W, H, tod, t, top=0, bottom=None):
+    bottom = bottom or H; a, b = SKY.get(tod, SKY['day']); cv.drawRect(skia.Rect(0, top, W, bottom), grad(0, top, 0, bottom, [a, b]))
+    if tod == 'night':
+        for i in range(60):
+            x, y = noise(i) * W, top + noise(i, 1) * (bottom - top) * .8; tw = .5 + .5 * math.sin(t * 2 + i)
+            cv.drawCircle(x, y, 1.2 + 1.6 * noise(i, 2), P('#ffffff', 0, int(120 + 120 * tw)))
+        cv.drawCircle(W * .82, top + (bottom - top) * .22, H * .045, P('#fff6cf')); cv.drawCircle(W * .82 + H * .018, top + (bottom - top) * .2, H * .04, P(a))
+    else:
+        sun = '#fff3b0' if tod == 'day' else '#ffe08a'; cv.drawCircle(W * .8, top + (bottom - top) * (.25 if tod == 'day' else .62), H * .05, P(sun, 0, 230))
+    for i in range(4):                         # clouds drift
+        x = ((noise(i, 3) * W * 1.4 + t * (8 + 6 * noise(i, 4))) % (W * 1.4)) - W * .2; y = top + (bottom - top) * (.12 + .3 * noise(i, 5)); s = H * (.03 + .02 * noise(i, 6))
+        col = '#ffffff' if tod == 'day' else '#ffe2c4' if tod == 'evening' else '#3a4778'
+        for dx, dy, r in ((0, 0, 1.4), (1.3, .3, 1), (-1.3, .3, 1), (.6, -.6, 1.1)): cv.drawCircle(x + dx * s, y + dy * s, r * s, P(col, 0, 220))
+def light(cv, W, H, tod):
+    if tod == 'night': cv.drawRect(skia.Rect(0, 0, W, H), P('#0b1030', 0, 95))
+    elif tod == 'evening': cv.drawRect(skia.Rect(0, 0, W, H), P('#ff7a3d', 0, 28))
+
+def window(cv, x, y, w, h, tod, t, W, H):
+    rrect(cv, x - 8, y - 8, w + 16, h + 16, 6, P('#e9e1d3')); cv.save(); cv.clipRect(skia.Rect(x, y, x + w, y + h)); sky(cv, W, H, tod, t, y, y + h)
+    for i in range(5): cv.drawRect(skia.Rect(x + i * w / 5, y + h * (.55 + .2 * noise(i, 9)), x + (i + .8) * w / 5, y + h), P('#6b7aa6' if tod != 'night' else '#1d2448'))
+    cv.restore(); cv.drawRect(skia.Rect(x + w / 2 - 3, y, x + w / 2 + 3, y + h), P('#e9e1d3')); cv.drawRect(skia.Rect(x, y + h / 2 - 3, x + w, y + h / 2 + 3), P('#e9e1d3'))
+    cv.drawRect(skia.Rect(x - 18, y - 14, x + 26, y + h + 30), P('#e86a5c', 0, 235)); cv.drawRect(skia.Rect(x + w - 26, y - 14, x + w + 18, y + h + 30), P('#e86a5c', 0, 235))
+
+def place_room(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, g), grad(0, 0, 0, g, ['#f6d7a7', '#efc690'])); cv.drawRect(skia.Rect(0, g, W, H), grad(0, g, 0, H, ['#b77b4f', '#8c5a39']))
+    for i in range(0, int(W), 90): cv.drawLine(i, g, i - 60, H, P('#7a4c2f', 2, 120))
+    window(cv, W * .58, H * .14, W * .2, H * .3, tod, t, W, H)
+    rrect(cv, W * .08, g - H * .22, W * .26, H * .14, 10, P('#5d7fb8')); rrect(cv, W * .08, g - H * .26, W * .07, H * .07, 12, P('#ffffff'))   # bed
+    rrect(cv, W * .06, g - H * .1, W * .3, H * .1, 6, P('#7a4c2f'))
+    rrect(cv, W * .82, g - H * .2, W * .14, H * .03, 4, P('#7a4c2f')); cv.drawRect(skia.Rect(W * .835, g - H * .17, W * .845, g), P('#5e3a24')); cv.drawRect(skia.Rect(W * .935, g - H * .17, W * .945, g), P('#5e3a24'))
+    cv.drawRect(skia.Rect(W * .9, g - H * .29, W * .905, g - H * .2), P('#444444')); cv.drawPath(path([(W * .875, g - H * .29), (W * .93, g - H * .29), (W * .915, g - H * .34), (W * .89, g - H * .34)]), P('#ffcf5a'))
+    rrect(cv, W * .4, H * .12, W * .09, H * .14, 4, P('#8fb996')); rrect(cv, W * .41, H * .135, W * .07, H * .11, 3, P('#f4efe2'))   # poster
+    cx = W * .5; cv.drawLine(cx, 0, cx, H * .05, P('#555555', 4)); a = t * 7                                            # fan turns
+    for k in range(3):
+        ang = a + k * 2.094; cv.drawLine(cx, H * .05, cx + math.cos(ang) * W * .09, H * .05 + math.sin(ang) * H * .012, P('#6b6b6b', 10))
+    cv.drawCircle(cx, H * .05, 10, P('#444444'))
+def place_home(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, g), grad(0, 0, 0, g, ['#cfe3d2', '#b9d3bf'])); cv.drawRect(skia.Rect(0, g, W, H), P('#d9c3a3'))
+    for i in range(0, int(W), 120):
+        for j in range(int(g), int(H), 60): cv.drawRect(skia.Rect(i + (j // 60 % 2) * 60, j, i + (j // 60 % 2) * 60 + 118, j + 58), P('#cdb492', 0, 120))
+    window(cv, W * .1, H * .14, W * .17, H * .3, tod, t, W, H)
+    rrect(cv, W * .55, g - H * .16, W * .34, H * .12, 16, P('#c2584b')); rrect(cv, W * .53, g - H * .2, W * .05, H * .16, 14, P('#a94a3f')); rrect(cv, W * .86, g - H * .2, W * .05, H * .16, 14, P('#a94a3f'))
+    rrect(cv, W * .57, g - H * .25, W * .3, H * .1, 16, P('#b24f43'))
+    cx, cy, r = W * .72, H * .2, H * .06; cv.drawCircle(cx, cy, r, P('#ffffff')); cv.drawCircle(cx, cy, r, P(INK, 4))      # wall clock
+    for ang, L in ((t * .5, .75), (t * 6, .9)): cv.drawLine(cx, cy, cx + math.sin(ang) * r * L, cy - math.cos(ang) * r * L, P(INK, 4))
+    rrect(cv, W * .35, g - H * .06, W * .12, H * .06, 6, P('#7a4c2f'))
+def place_street(cv, W, H, g, tod, t):
+    sky(cv, W, H, tod, t, 0, g)
+    for i in range(9):
+        x = i * W / 8 - W * .05; w = W * (.1 + .05 * noise(i, 1)); h = H * (.3 + .35 * noise(i, 2)); col = ['#e8a87c', '#c38d9e', '#85cdca', '#e27d60', '#a3b8c8', '#f2c57c'][i % 6]
+        cv.drawRect(skia.Rect(x, g - h, x + w, g), P(col if tod != 'night' else mix(col, '#1a1f3d', .6)))
+        for yy in range(int(g - h + 20), int(g - 40), 46):
+            for xx in range(int(x + 14), int(x + w - 20), 40):
+                lit = tod == 'night' and noise(xx, yy) > .35; rrect(cv, xx, yy, 22, 28, 3, P('#ffe27a' if lit else '#5a6b8c', 0, 230))
+    cv.drawRect(skia.Rect(0, g, W, H), P('#5b5f6b')); cv.drawRect(skia.Rect(0, g, W, g + H * .03), P('#a8a29a'))
+    for i in range(0, int(W) + 200, 200): cv.drawRect(skia.Rect(i - (t * 60) % 200, g + H * .1, i - (t * 60) % 200 + 100, g + H * .11), P('#e9e9e9', 0, 160))
+    for x in (W * .2, W * .78):
+        cv.drawRect(skia.Rect(x, g - H * .42, x + 8, g), P('#3c3f48')); cv.drawLine(x + 4, g - H * .42, x + 40, g - H * .44, P('#3c3f48', 6))
+        cv.drawCircle(x + 42, g - H * .43, 12, P('#fff2a8' if tod == 'night' else '#d9d9d9'))
+        if tod == 'night': cv.drawCircle(x + 42, g - H * .43, 60, P('#fff2a8', 0, 40))
+    x = (t * W * .06) % (W * 1.6) - W * .3; y = g + H * .02                       # a rickshaw rolls by far away
+    for wx in (x, x + W * .06): cv.drawCircle(wx, y, H * .025, P(INK, 5))
+    cv.drawRect(skia.Rect(x - W * .005, y - H * .07, x + W * .03, y - H * .02), P('#2e86de')); cv.drawPath(path([(x - W * .01, y - H * .07), (x + W * .035, y - H * .07), (x + W * .02, y - H * .1), (x, y - H * .1)]), P('#e74c3c'))
+def place_village(cv, W, H, g, tod, t):
+    sky(cv, W, H, tod, t, 0, g)
+    for i in range(7):
+        x = i * W / 6; cv.drawCircle(x, g, W * .1, P('#5c9e5a' if tod != 'night' else '#22402e'))
+    cv.drawRect(skia.Rect(0, g, W, H), grad(0, g, 0, H, ['#8cc84b', '#5f9e3a'] if tod != 'night' else ['#2c4a2a', '#1d321c']))
+    for r in range(6):
+        y = g + (H - g) * (r + .5) / 6
+        for i in range(0, int(W), 26): cv.drawLine(i + r * 9, y, i + r * 9 + 4 + 3 * math.sin(t * 2 + i * .1), y - 12, P('#4f8a2e', 3, 200))
+    hx = W * .7; cv.drawRect(skia.Rect(hx, g - H * .2, hx + W * .16, g), P('#c98f5a')); cv.drawPath(path([(hx - W * .02, g - H * .2), (hx + W * .18, g - H * .2), (hx + W * .14, g - H * .3), (hx + W * .02, g - H * .3)]), P('#8f9aa6'))
+    rrect(cv, hx + W * .06, g - H * .12, W * .04, H * .12, 3, P('#6b4226'))
+    for tx in (W * .12, W * .9):                                                   # palms sway
+        sw = math.sin(t * 1.3 + tx) * 6; cv.drawPath(path([(tx, g), (tx + 14, g), (tx + 10 + sw, g - H * .45), (tx + 4 + sw, g - H * .45)]), P('#7a5230'))
+        for k in range(7):
+            a = -math.pi / 2 + (k - 3) * .45 + math.sin(t * 1.5 + k) * .05; L = W * .08
+            cv.drawLine(tx + 7 + sw, g - H * .45, tx + 7 + sw + math.cos(a) * L, g - H * .45 + math.sin(a) * L * .6 + L * .25, P('#3f8f3a', 14))
+    cv.drawOval(skia.Rect(W * .3, g + H * .04, W * .55, g + H * .1), P('#5fb3d9', 0, 220))
+def place_office(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, g), P('#e8edf3')); cv.drawRect(skia.Rect(0, g, W, H), P('#9aa5b5'))
+    for i in range(3): window(cv, W * (.08 + i * .3), H * .1, W * .2, H * .32, tod, t, W, H) if False else None
+    rrect(cv, W * .05, H * .08, W * .9, H * .34, 6, P('#d5dde8')); cv.save(); cv.clipRect(skia.Rect(W * .06, H * .09, W * .94, H * .41)); sky(cv, W, H, tod, t, H * .09, H * .41)
+    for i in range(12): cv.drawRect(skia.Rect(W * (.06 + i * .075), H * (.2 + .15 * noise(i, 7)), W * (.12 + i * .075), H * .41), P('#7f8fb0' if tod != 'night' else '#28305a'))
+    cv.restore()
+    for i in range(1, 6): cv.drawRect(skia.Rect(W * (.05 + i * .15), H * .08, W * (.05 + i * .15) + 6, H * .42), P('#d5dde8'))
+    for x in (W * .12, W * .7):
+        rrect(cv, x, g - H * .1, W * .22, H * .025, 4, P('#c7a27c')); cv.drawRect(skia.Rect(x + 10, g - H * .075, x + 22, g), P('#8c6a4a')); cv.drawRect(skia.Rect(x + W * .22 - 22, g - H * .075, x + W * .22 - 10, g), P('#8c6a4a'))
+        rrect(cv, x + W * .06, g - H * .2, W * .1, H * .09, 6, P('#2f3640')); rrect(cv, x + W * .065, g - H * .192, W * .09, H * .072, 4, P('#74b9ff' if (t * 2 + x) % 6 > 1 else '#a29bfe'))
+    cv.drawCircle(W * .93, g - H * .14, H * .05, P('#3f8f3a')); rrect(cv, W * .91, g - H * .1, W * .04, H * .1, 4, P('#c0703a'))
+def place_station(cv, W, H, g, tod, t):
+    sky(cv, W, H, tod, t, 0, g * .8); cv.drawRect(skia.Rect(0, H * .1, W, H * .16), P('#7d4e3a'))
+    for x in range(int(W * .08), int(W), int(W * .28)): cv.drawRect(skia.Rect(x, H * .16, x + 18, g), P('#8e5b43'))
+    cv.drawRect(skia.Rect(0, g * .8, W, g), P('#6c7a89')); tx = ((t * W * .5) % (W * 4)) - W * 1.6                  # a train passes now and then
+    if -W * 1.5 < tx < W:
+        rrect(cv, tx, g * .8 - H * .02, W * 1.4, H * .17, 14, P('#2e7d5b'))
+        for i in range(10): rrect(cv, tx + 40 + i * W * .13, g * .8 + H * .015, W * .08, H * .06, 6, P('#ffe9a8' if tod == 'night' else '#bfe3ff'))
+    cv.drawRect(skia.Rect(0, g, W, H), P('#b9b2a5')); cv.drawRect(skia.Rect(0, g, W, g + 10), P('#f1c40f'))
+    rrect(cv, W * .62, g - H * .08, W * .2, H * .025, 5, P('#7a4c2f')); cv.drawRect(skia.Rect(W * .63, g - H * .06, W * .64, g), P('#5e3a24')); cv.drawRect(skia.Rect(W * .8, g - H * .06, W * .81, g), P('#5e3a24'))
+    cx, cy, r = W * .5, H * .22, H * .055; cv.drawLine(cx, H * .16, cx, cy - r, P('#333333', 5)); cv.drawCircle(cx, cy, r, P('#fffdf3')); cv.drawCircle(cx, cy, r, P(INK, 5))
+    for ang, L in ((t * .2, .6), (t * 3, .85)): cv.drawLine(cx, cy, cx + math.sin(ang) * r * L, cy - math.cos(ang) * r * L, P(INK, 4))
+    if tod != 'day': cv.drawCircle(W * .3, H * .2, 70, P('#fff2a8', 0, 40))
+def place_school(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, g), P('#f3e6c8')); cv.drawRect(skia.Rect(0, g, W, H), P('#c49a6c'))
+    rrect(cv, W * .2, H * .1, W * .45, H * .3, 8, P('#7a5230')); rrect(cv, W * .215, H * .12, W * .42, H * .26, 4, P('#2f5d4a'))
+    for i in range(4): cv.drawLine(W * .25, H * (.17 + i * .05), W * (.32 + .2 * noise(i, 3)), H * (.17 + i * .05), P('#e8f0e8', 4, 180))
+    window(cv, W * .75, H * .14, W * .16, H * .26, tod, t, W, H)
+    for x in (W * .05, W * .4, W * .75): rrect(cv, x, g - H * .08, W * .18, H * .02, 4, P('#a87a4f')); cv.drawRect(skia.Rect(x + 12, g - H * .06, x + 22, g), P('#7a5230'))
+def place_stage(cv, W, H, g, tod, t):
+    cv.drawRect(skia.Rect(0, 0, W, H), P('#2a1633')); cv.drawRect(skia.Rect(0, g, W, H), P('#6b3b2a'))
+    for side in (0, 1):
+        x0 = 0 if side == 0 else W * .82
+        for i in range(6): cv.drawRect(skia.Rect(x0 + i * W * .03, 0, x0 + i * W * .03 + W * .03, g), P('#a0182e' if i % 2 else '#c0243c'))
+    cv.drawRect(skia.Rect(0, 0, W, H * .07), P('#c0243c'))
+    sp = skia.Paint(AntiAlias=True); sp.setShader(skia.GradientShader.MakeRadial(skia.Point(W * .5, g), W * .3, [C('#fff6c8', 120), C('#fff6c8', 0)])); cv.drawRect(skia.Rect(0, 0, W, H), sp)
+    rrect(cv, W * .62, g - H * .2, W * .08, H * .2, 6, P('#7a4c2f'))
+    for r in range(3):
+        for i in range(14): cv.drawCircle(W * (i + .5) / 14 + (r % 2) * 30, H - H * .02 - r * H * .045 + math.sin(t * 2 + i + r) * 1.5, H * .035, P('#130a18'))
+def place_market(cv, W, H, g, tod, t):
+    sky(cv, W, H, tod, t, 0, g)
+    for i in range(4):
+        x = W * (.02 + i * .25); cols = ['#e74c3c', '#f39c12', '#27ae60', '#2980b9'][i]
+        cv.drawRect(skia.Rect(x, g - H * .35, x + W * .22, g), P('#c8a27a'))
+        for k in range(6): cv.drawPath(path([(x + k * W * .22 / 6, g - H * .38), (x + (k + 1) * W * .22 / 6, g - H * .38), (x + (k + 1) * W * .22 / 6, g - H * .32), (x + k * W * .22 / 6, g - H * .32)]), P(cols if k % 2 else '#ffffff'))
+        for k in range(9): cv.drawCircle(x + W * .03 + (k % 5) * W * .035, g - H * .08 - (k // 5) * H * .03, H * .018, P(['#e67e22', '#c0392b', '#f1c40f', '#27ae60'][(k + i) % 4]))
+        rrect(cv, x, g - H * .06, W * .22, H * .06, 4, P('#8c5a39'))
+    cv.drawRect(skia.Rect(0, g, W, H), P('#b5a58c'))
+def place_rooftop(cv, W, H, g, tod, t):
+    sky(cv, W, H, tod, t, 0, g)
+    for i in range(14):
+        x = i * W / 13 - 20; h = H * (.1 + .25 * noise(i, 4)); cv.drawRect(skia.Rect(x, g - h, x + W / 14, g), P('#3b4a6b' if tod != 'night' else '#141a33'))
+        if tod == 'night':
+            for k in range(4): cv.drawRect(skia.Rect(x + 10 + (k % 2) * 30, g - h + 20 + (k // 2) * 40, x + 24 + (k % 2) * 30, g - h + 36 + (k // 2) * 40), P('#ffd56b', 0, 200 if noise(i, k) > .3 else 40))
+    cv.drawRect(skia.Rect(0, g - H * .05, W, g), P('#8d8d8d')); cv.drawRect(skia.Rect(0, g, W, H), P('#6d6d6d'))
+    cv.drawLine(0, g - H * .12, W * .3, g - H * .12, P('#555555', 3)); cv.drawLine(W * .7, g - H * .12, W, g - H * .12, P('#555555', 3))
+    for k in range(5): rrect(cv, W * .74 + k * 40, g - H * .12, 30, H * .06, 4, P(['#e84393', '#0984e3', '#fdcb6e', '#00b894', '#ffffff'][k]))
+PLACES = dict(room=place_room, home=place_home, street=place_street, village=place_village, office=place_office, station=place_station, school=place_school, stage=place_stage, market=place_market, rooftop=place_rooftop)
+
+# ---------- people ----------
+SKIN = dict(light='#f6cfa9', medium='#e0a979', tan='#c98b5e', dark='#9c6644')
+HAIR = dict(black='#1d1a22', brown='#5a3a26', grey='#b8b8bd', white='#e8e8ea')
+def hexc(x, d):
+    x = str(x or '').strip(); return ('#' + x.lstrip('#')) if len(x.lstrip('#')) == 6 and all(c in '0123456789abcdefABCDEF' for c in x.lstrip('#')) else d
+def look(p):
+    """Fill in a person from the plan: gender, age, skin, hair, outfit, colours."""
+    g = 'f' if str(p.get('gender', 'm')).lower().startswith('f') else 'm'; age = p.get('age', 'young')
+    if age not in ('child', 'young', 'adult', 'old'): age = 'young'
+    hair = p.get('hair') if p.get('hair') in ('short', 'side', 'spiky', 'curly', 'long', 'ponytail', 'bun', 'hijab', 'bald') else ('long' if g == 'f' else 'short')
+    return dict(g=g, age=age, skin=SKIN.get(p.get('skin'), SKIN['medium']), hairc=HAIR.get(p.get('hair_color'), HAIR['grey' if age == 'old' else 'black']), hair=hair,
+                outfit=p.get('outfit') if p.get('outfit') in ('shirt', 'tshirt', 'suit', 'school', 'panjabi', 'lungi', 'kameez', 'saree', 'dress') else ('kameez' if g == 'f' else 'shirt'),
+                top=hexc(p.get('top_color'), '#e17055' if g == 'f' else '#0984e3'), bottom=hexc(p.get('bottom_color'), '#2d3436'),
+                glasses=bool(p.get('glasses')), beard=bool(p.get('beard')) or (g == 'm' and age == 'old'), mustache=bool(p.get('mustache')), name=p.get('name', ''))
+
+def limb(cv, x, y, a1, l1, a2, l2, col, w, out=INK):
+    """Two-part arm or leg from (x, y); angles in radians from straight down, positive = forward."""
+    kx, ky = x + math.sin(a1) * l1, y + math.cos(a1) * l1; ex, ey = kx + math.sin(a1 + a2) * l2, ky + math.cos(a1 + a2) * l2
+    q = path([(x, y), (kx, ky), (ex, ey)], False); cv.drawPath(q, P(out, w + 2.4)); cv.drawPath(q, P(col, w)); return (kx, ky), (ex, ey)
+
+POSE = dict(   # upper and lower arm angles (degrees) for the front and back arm
+    idle=((10, 12), (-8, 10)), talk=((25, 55), (-8, 10)), walk=((0, 15), (0, 15)), run=((0, 70), (0, 70)), wave=((118, 52), (-6, 10)),
+    point=((88, 4), (-8, 10)), phone=((22, 118), (14, 112)), think=((30, 150), (12, 75)), sad=((3, 4), (-3, 4)), cry=((38, 150), (30, 152)),
+    shocked=((100, 70), (95, 70)), happy=((115, 40), (128, 30)), angry=((-35, 120), (-35, 120)), give=((70, 10), (-6, 10)), sit=((28, 60), (18, 60)),
+    hold=((30, 85), (24, 85)), sleep=((5, 5), (-5, 5)))
+FACE = dict(neutral=(0, 'line'), happy=(0, 'smile'), sad=(-1, 'frown'), angry=(1, 'frown'), surprised=(-.6, 'o'), scared=(-1, 'o'), thinking=(.3, 'side'),
+            crying=(-1, 'frown'), love=(0, 'smile'), proud=(.2, 'smile'), nervous=(-.7, 'wave'), confused=(.4, 'side'), sleepy=(0, 'line'))
+
+def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=None, seed=0):
+    """Draw one person with feet on (x, gy), h pixels tall. walk: a phase (radians) while walking, else None."""
+    L = who; kid = L['age'] == 'child'; old = L['age'] == 'old'
+    cv.save(); cv.translate(x, gy); s = h / 100; cv.scale(facing * s, s)
+    breathe = math.sin(t * 2.2 + seed) * .6; bob = abs(math.sin(walk)) * -2.2 if walk is not None else 0
+    jump = -abs(math.sin(t * 6)) * 7 if pose == 'happy' and walk is None else 0; shake = math.sin(t * 40) * .7 if emo in ('angry', 'scared') else 0
+    cv.translate(shake, bob + jump + (breathe * .35 if walk is None else 0))
+    cv.drawOval(skia.Rect(-16, -2.5 - bob - jump, 16, 2.5 - bob - jump), P('#000000', 0, 45))
+    leg, torso = (30, 22) if kid else (38, 28); hip = -leg; sho = hip - torso + 2; hr = 15.5 if kid else 13.6; hy = sho - 4 - hr + 1
+    if pose == 'sleep': hy += 2
+    slump = 3 if emo in ('sad', 'crying') or pose == 'sad' else 0
+    long = L['outfit'] in ('kameez', 'panjabi', 'saree', 'dress'); skin = L['skin']; pants = '#f4f1e8' if L['outfit'] == 'kameez' else L['bottom']
+    # legs
+    if pose == 'sit':
+        for dx in (3, -3): limb(cv, dx, hip + 6, math.radians(80), leg * .5, math.radians(-80), leg * .5, pants, 7.5)
+        hip += 6; sho += 6; hy += 6
+    else:
+        for side, dx in ((1, 3.5), (-1, -3.5)):
+            if walk is not None: a = math.sin(walk + (0 if side > 0 else math.pi)) * (.55 if pose == 'run' else .38); b = max(0, -math.sin(walk + (0 if side > 0 else math.pi))) * .9
+            else: a, b = (.06 * side, 0)
+            if L['outfit'] == 'lungi': col = L['bottom']
+            else: col = pants
+            k, e = limb(cv, dx, hip, a, leg * .52, -b, leg * .5, skin if L['outfit'] == 'lungi' else col, 7.5)
+            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else '#e84393'))
+    # back arm
+    pa = POSE.get(pose, POSE['idle']); wig = math.sin(t * 3 + seed) * 6
+    if walk is not None: fa, ba = ((math.degrees(-math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[0][1]), (math.degrees(math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[1][1]))
+    else: fa, ba = pa
+    sleeve = L['top'] if L['outfit'] not in ('tshirt',) else L['top']
+    def arm(a, sx, front):
+        u, f = a; f2 = f + (wig if pose in ('talk', 'wave') and front else 0)
+        k, e = limb(cv, sx, sho + 2, math.radians(u), 12, math.radians(f2), 11.5, skin, 6)
+        limb(cv, sx, sho + 2, math.radians(u), 7 if L['outfit'] in ('tshirt',) else 12, 0, 0.01, sleeve, 6.6, out=INK)
+        cv.drawCircle(e[0], e[1], 3.2, P(skin)); cv.drawCircle(e[0], e[1], 3.2, P(INK, 1.2)); return e
+    arm(ba, -6, False)
+    # body
+    if L['outfit'] == 'saree':
+        q = path([(-10, sho), (10, sho), (11, hip + 2), (13, -2), (-13, -2), (-11, hip + 2)]); ink(cv, q, L['top'])
+        cv.drawRect(skia.Rect(-12.6, -6, 12.6, -2.5), P(mix(L['top'], '#fdcb6e', .6))); cv.drawPath(path([(-10, sho + 1), (9, hip - 2), (12, -6)], False), P(mix(L['top'], '#ffffff', .35), 5))
+    elif long:
+        q = path([(-10, sho), (10, sho), (11.5, hip + 2), (14, hip + leg * .55), (-14, hip + leg * .55), (-11.5, hip + 2)]); ink(cv, q, L['top'])
+        if L['outfit'] in ('kameez', 'saree', 'dress'): cv.drawPath(path([(-10, sho + 1), (8, hip + 6)], False), P(mix(L['top'], '#ffffff', .45), 5))
+    else:
+        q = path([(-10, sho), (10, sho), (9, hip + 3), (-9, hip + 3)]); ink(cv, q, L['top'])
+        if L['outfit'] == 'suit': cv.drawPath(path([(-2, sho), (2, sho), (1.2, hip - 4), (0, hip - 2), (-1.2, hip - 4)]), P('#c0392b')); cv.drawPath(path([(-10, sho), (-2, sho), (-4, hip + 3), (-9, hip + 3)]), P(mix(L['top'], '#000000', .2)))
+        if L['outfit'] == 'lungi': ink(cv, path([(-10, hip + 2), (10, hip + 2), (11, hip + leg * .9), (-11, hip + leg * .9)]), L['bottom']); [cv.drawLine(-10, hip + 8 + i * 7, 10, hip + 8 + i * 7, P('#ffffff', 1.2, 150)) for i in range(4)]
+        elif L['outfit'] == 'school': cv.drawPath(path([(-1.5, sho), (1.5, sho), (1, hip - 6), (-1, hip - 6)]), P('#2d3436'))
+    cv.drawRect(skia.Rect(-2.6, sho - 5, 2.6, sho + 1), P(skin))
+    # head
+    cv.save(); cv.translate(0, hy + slump); cv.rotate(-6 if slump else 0)
+    hc = L['hairc']; hs = L['hair']
+    if hs in ('long', 'ponytail') : cv.drawPath(path([(-hr - 1, -2), (hr * .2, -hr), (hr + 1, 0), (hr + 3, hr + 9), (-hr - 3, hr + 9)]), P(hc))
+    if hs == 'hijab': cv.drawCircle(0, 0, hr + 3.2, P(L['top'])); cv.drawPath(path([(-hr - 3, 0), (hr + 3, 0), (hr + 6, hr + 12), (-hr - 6, hr + 12)]), P(L['top']))
+    cv.drawCircle(-hr * .9, 1, 3, P(skin)); cv.drawCircle(0, 0, hr, P(skin)); cv.drawCircle(0, 0, hr, P(INK, 1.5))
+    if hs == 'short' or hs == 'side': cv.drawPath(path([(-hr - .6, 1), (-hr * .8, -hr * .75), (-hr * .1, -hr - 1.6), (hr * .7, -hr * .9), (hr + .4, -hr * .2), (hr * .55, -hr * .5), (-hr * .1, -hr * .55), (-hr * .55, -hr * .2)]), P(hc))
+    elif hs == 'spiky':
+        pts = [(-hr - .5, 1)] + [(-hr + i * hr / 3.5, -hr - (5 if i % 2 else -1)) for i in range(8)] + [(hr + .5, -hr * .1), (hr * .4, -hr * .5), (-hr * .5, -hr * .3)]; cv.drawPath(path(pts), P(hc))
+    elif hs == 'curly':
+        for i in range(9): cv.drawCircle(-hr + i * hr / 4, -hr * .75 - 2 * math.sin(i), 4.2, P(hc))
+    elif hs in ('long', 'ponytail', 'bun'):
+        cv.drawPath(path([(-hr - 1, 4), (-hr * .7, -hr * .85), (0, -hr - 1.8), (hr * .8, -hr * .8), (hr + 1, 3), (hr * .5, -hr * .45), (-hr * .3, -hr * .6), (-hr * .75, -hr * .1)]), P(hc))
+        if hs == 'bun': cv.drawCircle(-hr * .5, -hr - 3, 5.5, P(hc))
+        if hs == 'ponytail': cv.drawPath(path([(-hr, -3), (-hr - 9, 6 + math.sin(t * 3) * 2), (-hr - 5, 12), (-hr + 2, 2)]), P(hc))
+    elif hs == 'bald': [cv.drawCircle(-hr * .86 + dx, -3 + dy, 3.4, P(hc)) for dx, dy in ((0, 0), (1.5, -3.5), (1, 3))]
+    elif hs == 'hijab': cv.drawPath(path([(-hr - 3.2, 3), (-hr * .85, -hr - 2), (hr * .9, -hr - 2.5), (hr + 3.4, 2), (hr * .85, -hr * .55), (-hr * .7, -hr * .55)]), P(L['top']))
+    if old: [cv.drawLine(1, -5 + i * 2.2, 7, -6 + i * 2.2, P('#a0705a', .6, 150)) for i in range(2)]
+    # face, turned a little towards where the person looks
+    fx = 3.2; br, mouth = FACE.get(emo, FACE['neutral'])
+    blink = (t + seed * 1.7) % 3.6 < .12 or pose == 'sleep' or emo == 'sleepy'
+    for ex in (fx - 4.6, fx + 4.2):
+        if blink: cv.drawLine(ex - 2.2, 0, ex + 2.2, 0, P(INK, 1.3))
+        elif emo in ('happy', 'love', 'proud') and pose in ('happy',): cv.drawPath(path([(ex - 2.3, .8), (ex, -1.6), (ex + 2.3, .8)], False), P(INK, 1.4))
+        else:
+            big = (1.45 if emo in ('surprised', 'scared') else 1.18)
+            cv.drawOval(skia.Rect(ex - 2.4 * big, -3 * big, ex + 2.4 * big, 3 * big), P('#ffffff')); cv.drawOval(skia.Rect(ex - 2.4 * big, -3 * big, ex + 2.4 * big, 3 * big), P(INK, .9))
+            look_x = .8 if emo != 'thinking' else 1.2; look_y = 1 if emo in ('sad', 'crying') else -1.2 if emo == 'thinking' else 0
+            cv.drawCircle(ex + look_x, look_y + .3, 1.55, P('#2b1d16')); cv.drawCircle(ex + look_x + .6, look_y - .4, .5, P('#ffffff'))
+        cv.drawLine(ex - 2.6, -5 - br * 1.2 * (1 if ex > fx else -1) * .5 - (1.5 if emo in ('surprised', 'scared') else 0), ex + 2.6, -5 + br * 1.2 * (1 if ex > fx else -1) * .5 - (1.5 if emo in ('surprised', 'scared') else 0), P(hc if hs not in ('bald',) else '#7a6a60', 1.4))
+    if L['glasses']:
+        for ex in (fx - 4.6, fx + 4.2): cv.drawCircle(ex, 0, 3.6, P(INK, .9))
+        cv.drawLine(fx - 1, 0, fx, 0, P(INK, .9))
+    cv.drawPath(path([(fx + 1, 2), (fx + 2.2, 4.6), (fx + .6, 5)], False), P(mix(skin, '#000000', .3), .9))
+    my = 8.2; mx = fx; bc = L['hairc'] if not old else '#e6e6ea'
+    if L['beard']:
+        q = skia.Path(); q.moveTo(-hr * .72, 3); q.cubicTo(-hr * .6, hr * .95, fx + 4, hr + 6, hr * .92, 3); q.lineTo(hr * .8, 5.5); q.cubicTo(fx + 3, my + 2, mx - 3, my + 2, -hr * .5, 5.5); q.close(); cv.drawPath(q, P(bc))
+    if L['mustache'] or L['beard']:
+        q = skia.Path(); q.moveTo(mx - 4.6, my - .6); q.cubicTo(mx - 3, my - 3.4, mx + 3, my - 3.4, mx + 4.6, my - .6); q.cubicTo(mx + 2, my - 1.6, mx - 2, my - 1.6, mx - 4.6, my - .6); cv.drawPath(q, P(bc))
+    if talk > .08: cv.drawOval(skia.Rect(mx - 2.6, my - .8, mx + 2.6, my + .4 + talk * 4), P('#7b2a2a')); cv.drawOval(skia.Rect(mx - 2.6, my - .8, mx + 2.6, my + .4 + talk * 4), P(INK, .9))
+    elif mouth == 'smile': cv.drawPath(path([(mx - 3.4, my - 1), (mx, my + 2.2), (mx + 3.4, my - 1)], False), P(INK, 1.3))
+    elif mouth == 'frown': cv.drawPath(path([(mx - 3, my + 1.4), (mx, my - .9), (mx + 3, my + 1.4)], False), P(INK, 1.3))
+    elif mouth == 'o': cv.drawOval(skia.Rect(mx - 1.8, my - 1.6, mx + 1.8, my + 2.4), P('#7b2a2a'))
+    elif mouth == 'wave': cv.drawPath(path([(mx - 3, my), (mx - 1.5, my - 1), (mx, my), (mx + 1.5, my - 1), (mx + 3, my)], False), P(INK, 1.1))
+    elif mouth == 'side': cv.drawLine(mx - 1, my + .6, mx + 3, my - .4, P(INK, 1.3))
+    else: cv.drawLine(mx - 2.4, my, mx + 2.4, my, P(INK, 1.3))
+    if emo in ('happy', 'love', 'proud') or L['age'] == 'child': [cv.drawCircle(ex, 4.2, 2, P('#ff7675', 0, 110)) for ex in (fx - 6.5, fx + 6.8)]
+    if emo == 'crying':
+        for k in range(2):
+            u = (t * 1.3 + k * .5) % 1; cv.drawCircle(fx - 4.6 + k * 8.8, 3 + u * 10, 1.3, P('#74b9ff', 0, int(255 * (1 - u))))
+    if emo == 'nervous': cv.drawPath(path([(hr - 1, -hr * .5), (hr + 1.5, -hr * .2), (hr + .5, -hr * .05)]), P('#74b9ff'))
+    cv.restore()
+    # front arm and what it holds
+    e = arm(fa, 6, True)
+    if prop or pose == 'phone':
+        it = prop or 'phone'; cv.save(); cv.translate(*e); cx = cy = 0
+        if it == 'phone': rrect(cv, -2.8, -9, 5.6, 9.5, 1.2, P('#2d3436')); rrect(cv, -2.1, -8.2, 4.2, 7.4, .8, P('#74b9ff' if (t * 2) % 3 > .3 else '#a29bfe'))
+        elif it in ('letter', 'paper', 'ticket'): cv.rotate(-10); rrect(cv, -6, -8, 12, 8, .6, P('#fff7e0' if it != 'ticket' else '#ffeaa7')); rrect(cv, -6, -8, 12, 8, .6, P(INK, .7)); cv.drawLine(-4, -5, 3, -5, P('#b2bec3', .6)); cv.drawLine(-4, -3, 2, -3, P('#b2bec3', .6))
+        elif it == 'book': rrect(cv, -6, -9, 12, 9, 1, P('#d63031')); cv.drawLine(0, -9, 0, 0, P('#ffffff', .8))
+        elif it == 'gift': rrect(cv, -5.5, -10, 11, 10, 1, P('#e84393')); cv.drawLine(0, -10, 0, 0, P('#fdcb6e', 1.6)); cv.drawLine(-5.5, -5, 5.5, -5, P('#fdcb6e', 1.6))
+        elif it == 'money': rrect(cv, -7, -5, 14, 7, 1, P('#55a868')); cv.drawCircle(0, -1.5, 1.8, P('#2e7d32'))
+        elif it == 'flower': cv.drawLine(0, 0, 1, -11, P('#2e7d32', 1)); [cv.drawCircle(1 + math.cos(k) * 2.2, -12 + math.sin(k) * 2.2, 1.7, P('#ff7675')) for k in range(6)]; cv.drawCircle(1, -12, 1.2, P('#fdcb6e'))
+        elif it == 'cup': rrect(cv, -3, -7, 6, 7, 1, P('#ffffff')); rrect(cv, -3, -7, 6, 7, 1, P(INK, .6)); cv.drawLine(-1, -9, 0, -12 - math.sin(t * 3), P('#dfe6e9', .8, 160))
+        elif it == 'bag': rrect(cv, -5, -1, 10, 11, 2, P('#6c5ce7')); cv.drawPath(path([(-3, -1), (-2, -5), (2, -5), (3, -1)], False), P('#4834d4', 1))
+        cv.restore()
+    cv.restore()
+
+def bubble(cv, x, y, s, kind, t):
+    """A small sign above a head: ! ? heart anger zzz idea."""
+    pop = min(1, (t % 99) * 4); cv.save(); cv.translate(x, y); cv.scale(s * pop, s * pop)
+    if kind == '!': rrect(cv, -2.2, -14, 4.4, 10, 2, P('#e74c3c')); cv.drawCircle(0, -1, 2.3, P('#e74c3c'))
+    elif kind == '?': cv.drawPath(path([(-4, -10), (0, -14), (4, -10), (0, -6), (0, -3)], False), P('#0984e3', 2.6)); cv.drawCircle(0, 1, 1.6, P('#0984e3'))
+    elif kind == 'heart':
+        b = 1 + .1 * math.sin(t * 8); cv.scale(b, b); q = skia.Path(); q.moveTo(0, 2); q.cubicTo(-9, -5, -4, -13, 0, -7); q.cubicTo(4, -13, 9, -5, 0, 2); cv.drawPath(q, P('#e84393'))
+    elif kind == 'anger':
+        for a in range(4): cv.save(); cv.rotate(a * 90); cv.drawPath(path([(1.5, -1.5), (1.5, -7), (4, -4.5)], False), P('#d63031', 1.8)); cv.restore()
+    elif kind == 'zzz':
+        for k in range(3): u = (t * .7 + k / 3) % 1; cv.drawPath(path([(k * 4 - 3, -u * 14), (k * 4 + 1, -u * 14), (k * 4 - 3, -u * 14 + 4), (k * 4 + 1, -u * 14 + 4)], False), P('#6c5ce7', 1.4, int(255 * (1 - u))))
+    elif kind == 'idea': cv.drawCircle(0, -8, 5, P('#fdcb6e')); rrect(cv, -2, -3.5, 4, 3, .8, P('#b2bec3')); [cv.drawLine(math.cos(a) * 7, -8 + math.sin(a) * 7, math.cos(a) * 9.5, -8 + math.sin(a) * 9.5, P('#fdcb6e', 1)) for a in np.linspace(0, 6.28, 9)]
+    cv.restore()
+SIGN = dict(surprised='!', scared='!', confused='?', love='heart', angry='anger', sleepy='zzz', thinking='idea')
+
+def weather(cv, W, H, fx, t):
+    if fx == 'rain':
+        for i in range(120):
+            x = (noise(i) * W + t * 120) % W; y = (noise(i, 2) * H + t * 900) % H; cv.drawLine(x, y, x - 6, y + 26, P('#cfe3ff', 2, 150))
+        cv.drawRect(skia.Rect(0, 0, W, H), P('#2c3e50', 0, 40))
+    elif fx in ('sparkle', 'hearts'):
+        for i in range(24):
+            u = (t * .25 + noise(i)) % 1; x = noise(i, 3) * W; y = H * (1 - u); a = int(255 * math.sin(u * math.pi))
+            if fx == 'sparkle': cv.drawPath(path([(x, y - 9), (x + 3, y), (x, y + 9), (x - 3, y)]), P('#fff3a0', 0, a))
+            else: bubble(cv, x, y, H / 500, 'heart', t + i)
+    elif fx == 'snow':
+        for i in range(90): x = (noise(i) * W + math.sin(t + i) * 20) % W; y = (noise(i, 2) * H + t * 80) % H; cv.drawCircle(x, y, 3 + 2 * noise(i, 4), P('#ffffff', 0, 200))
+    elif fx == 'flash': cv.drawRect(skia.Rect(0, 0, W, H), P('#ffffff', 0, int(120 * max(0, 1 - t * 3))))
+
+# ---------- one scene ----------
+SPOT = dict(left=.28, center=.5, right=.72, far_left=.14, far_right=.86)
+OUTDOOR = ('street', 'village', 'station', 'market', 'rooftop')
+def stage_frame(cv, W, H, plan, sc, t, T, env, cast):
+    """Draw scene sc at time t of its T seconds. env: loudness of the voice (0..1) at this moment.
+    The world is wider than a tall video, and the camera follows the people in it."""
+    tall = H > W; Wd = W * 1.45 if tall else W; g = H * (.66 if tall else .84); hh = H * (.36 if tall else .56)
+    cam = sc.get('camera', 'wide'); u = t / max(T, .1); z = 1.
+    who = [x for x in sc.get('people', []) if x.get('id') in cast][:4]
+    spk = sc.get('speaker'); focus = next((x for x in who if x.get('id') == spk), who[0] if who else None)
+    xs = [Wd * SPOT.get(x.get('at', 'center'), .5) for x in who]
+    cx = sum(xs) / len(xs) if xs else Wd * .5; cy = H * .5
+    if cam == 'close' and focus: z = 1.45 + .05 * u; cx = Wd * SPOT.get(focus.get('at', 'center'), .5); cy = g - hh * .72
+    elif cam == 'push': z = 1 + .18 * u; cy = H * .5 + (g - hh * .6 - H * .5) * .5 * u
+    elif cam == 'pull': z = 1.2 - .18 * u
+    elif cam == 'pan': cx += (u - .5) * W * .12
+    hw, hh2 = W / 2 / z, H / 2 / z; cx = min(max(cx, hw), Wd - hw); cy = min(max(cy, hh2), H - hh2)
+    cv.save(); cv.scale(z, z); cv.translate(-(cx - hw), -(cy - hh2))
+    place, tod = sc.get('place'), sc.get('time', 'day')
+    PLACES.get(place, place_room)(cv, Wd, H, g, tod, t)
+    if place in OUTDOOR: light(cv, Wd, H, tod)
+    elif tod == 'night': cv.drawRect(skia.Rect(0, 0, Wd, H), P('#ffb46b', 0, 18))
+    for k, p in enumerate(who):
+        L = cast[p['id']]; pos = xs[k]; act = p.get('action', 'idle'); emo = p.get('emotion', 'neutral'); walk = None; xx = pos
+        if act in ('walk_in', 'run_in'):
+            side = -1 if pos < Wd * .5 else 1; v = min(1, u / .45); xx = pos + side * (1 - v) * W * .75; walk = t * (11 if act == 'run_in' else 7.5) if v < 1 else None
+        elif act in ('walk_out', 'run_out'):
+            side = -1 if pos < Wd * .5 else 1; v = max(0, (u - .35) / .65); xx = pos + side * v * W * .8; walk = t * (11 if act == 'run_out' else 7.5) if v > 0 else None
+        elif act in ('walk', 'run'): walk = t * (11 if act == 'run' else 7.5); xx = pos + math.sin(u * math.pi * 2) * W * .03
+        others = [xs[j] for j in range(len(who)) if j != k]
+        face = p.get('facing') or ('right' if (sum(others) / len(others) if others else pos + (1 if pos <= Wd * .5 else -1)) > pos else 'left')
+        if act in ('walk_in', 'run_in') and walk is not None: face = 'right' if xx < pos else 'left'
+        if act in ('walk_out', 'run_out') and walk is not None: face = 'right' if pos >= Wd * .5 else 'left'
+        pose = act if act in POSE else ('run' if 'run' in act else 'walk' if 'walk' in act else 'idle')
+        if walk is None and pose in ('walk', 'run'): pose = 'idle'
+        talking = p.get('id') == spk and env > .06
+        if talking and pose == 'idle': pose = 'talk'
+        size = hh * dict(child=.72, young=1, adult=1.02, old=.95)[L['age']]
+        if pose == 'sit': rrect(cv, xx - size * .2, g - size * .3, size * .4, size * .06, 6, P('#8c5a39')); cv.drawRect(skia.Rect(xx - size * .17, g - size * .26, xx - size * .14, g), P('#5e3a24')); cv.drawRect(skia.Rect(xx + size * .14, g - size * .26, xx + size * .17, g), P('#5e3a24'))
+        person(cv, L, xx, g - (size * .25 if pose == 'sit' else 0), size, 1 if face == 'right' else -1, pose, emo, t, min(1, env * 2.2) if talking else 0, walk, p.get('holds'), seed=k * 3 + 1)
+        if place in OUTDOOR and tod == 'night': cv.drawRect(skia.Rect(xx - size * .35, g - size * 1.15, xx + size * .35, g + 5), P('#0b1030', 0, 0))
+        sign = SIGN.get(emo)
+        if sign and t > .3: bubble(cv, xx + (size * .14 if face == 'right' else -size * .14), g - size * 1.13, size / 55, sign, t - .3)
+    cv.restore()
+    weather(cv, W, H, sc.get('fx', 'none'), t)
+
+def frames(plan, du, env_at, W, H, cast):
+    """Every frame of the film as raw BGRA bytes; a short soft cut between scenes."""
+    surf = skia.Surface(W, H); cv = surf.getCanvas(); FPS = S.FPS; start = 0.
+    def shot(i, t):
+        cv.clear(C('#000000')); stage_frame(cv, W, H, plan, plan['scenes'][i], t, du[i], env_at(start + t), cast); return surf.makeImageSnapshot().toarray()
+    total = sum(max(1, round(q * FPS)) for q in du); c = 0
+    for i, q in enumerate(du):
+        n = max(1, round(q * FPS)); same = i and plan['scenes'][i].get('place') == plan['scenes'][i - 1].get('place')
+        for k in range(n):
+            f = shot(i, k / FPS)
+            if i and k < 8 and not same:
+                prev = start; start -= du[i - 1]; g = shot(i - 1, du[i - 1] + k / FPS); start = prev; a = (k + 1) / 9; f = (g * (1 - a) + f * a).astype(np.uint8)
+            c += 1
+            if c % 300 == 0: S.say(f'কার্টুন আঁকা হচ্ছে: {100 * c // total}%')
+            yield f.tobytes()
+        start += q
+
+# ---------- the story and its staging ----------
+PLAN = '''You turn a Bangla story into a moving 2D cartoon. Here is the story as JSON: {story}
+Make one cast for the whole film and stage every scene. Use only these words:
+place: room, home, street, village, office, station, school, stage, market, rooftop. time: day, evening, night.
+action: idle, talk, walk_in, walk_out, walk, run_in, run_out, wave, point, phone, think, sad, cry, shocked, happy, angry, give, sit, hold, sleep.
+emotion: neutral, happy, sad, angry, surprised, scared, thinking, crying, love, proud, nervous, confused, sleepy.
+at: far_left, left, center, right, far_right. camera: wide, close, push, pull, pan. fx: none, rain, sparkle, hearts, snow, flash. holds: none, phone, letter, ticket, book, gift, money, flower, cup, bag.
+People: gender m or f; age child, young, adult or old; skin light, medium, tan or dark; hair short, side, spiky, curly, long, ponytail, bun, hijab or bald;
+hair_color black, brown, grey or white; outfit shirt, tshirt, suit, school, panjabi, lungi, kameez, saree or dress; top_color and bottom_color as hex colours that suit them; glasses, beard, mustache true or false.
+Rules: one to three people in a scene, never two at the same "at"; the main character is in most scenes; the person whose words are said is "speaker" (or "narrator");
+choose actions and emotions that show what the words say; use "close" when feelings matter, "wide" when a place is new; keep the same place for scenes that happen in one place.
+Return JSON only: {{"cast": [{{"id": short English id, "name": Bangla name, "gender", "age", "skin", "hair", "hair_color", "outfit", "top_color", "bottom_color", "glasses", "beard", "mustache"}}],
+"scenes": [{{"place", "time", "camera", "fx", "speaker", "people": [{{"id", "at", "action", "emotion", "holds"}}]}}]}} with exactly {n} scenes, in story order.'''
+def stage(s):
+    st = S.ask_json(PLAN.format(story=json.dumps(dict(title=s['title'], scenes=[x['say'] for x in s['scenes']]), ensure_ascii=False), n=len(s['scenes'])), .7)
+    cast = {p['id']: look(p) for p in st.get('cast', []) if p.get('id')}
+    sc = st.get('scenes', [])[:len(s['scenes'])]
+    while len(sc) < len(s['scenes']): sc.append(dict(sc[-1]) if sc else dict(place='room', people=[]))
+    for a, b in zip(s['scenes'], sc): a.update(stage=b)
+    return dict(cast=cast, scenes=sc)
+
+def envelope(v, total):
+    """Loudness of the voice for every frame, 0..1, so mouths move with the words."""
+    if v is None: return lambda t: 0.
+    k = S.SR // S.FPS; n = len(v) // k; e = np.sqrt((v[:n * k].reshape(n, k) ** 2).mean(1)); e = e / max(1e-6, np.percentile(e, 95))
+    return lambda t: float(e[min(n - 1, max(0, int(t * S.FPS)))]) if n else 0.
+
+def make(s, d):
+    """story -> cartoon video.mp4 in folder d, with voice, music, captions, thumbnail and SEO text."""
+    W, H = S.SIZES[s['format']]
+    if s.get('minutes', 1) >= 4 or s['format'] == 'long': W, H = 1920, 1080
+    S.say('কার্টুনের দৃশ্য সাজানো হচ্ছে'); plan = stage(s); (d / 'story.json').write_text(json.dumps(s, ensure_ascii=False, indent=1), 'utf8')
+    v = S.voice(s, d); du = S.timing(s, v); S.say('গান তৈরি হচ্ছে'); S.soundtrack(s, v, du, d); S.captions(s, du, d, W, H)
+    env = envelope(v, sum(du)); rel = d.relative_to(S.HERE).as_posix()
+    S.run(['-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', f'{W}x{H}', '-r', str(S.FPS), '-i', '-', '-i', str(d / 'sound.wav'), '-vf', f'ass={rel}/captions.ass:fontsdir=fonts',
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(d / 'video.mp4')], d, frames(plan, du, env, W, H, plan['cast']))
+    (d / 'img').mkdir(exist_ok=True); k = min(len(du) - 1, max(1, len(du) // 3)); surf = skia.Surface(1280, 720)
+    stage_frame(surf.getCanvas(), 1280, 720, plan, plan['scenes'][k], 1.2, du[k], 0, plan['cast']); surf.makeImageSnapshot().save(str(d / 'img' / 'thumb.png'), skia.kPNG)
+    S.say('থাম্বনেল আর SEO'); S.thumbnail(s, d); S.seo(s, d); return d
+
+TOPIC = 'a funny or heart-touching everyday Bangladeshi story that people share: a dream, a family, friends, a small win against the odds, with a twist at the end'
+NOTE = 'Made as a 2D cartoon for YouTube and Facebook. The first sentence must stop people from scrolling, people should feel something, and the last line should make them share it and comment. Mostly the people\'s own spoken lines and a narrator, simple to show with people acting.'
+def cartoon_now():
+    """Write, make and post one cartoon video now: Facebook at once, YouTube public in about 15 minutes."""
+    minutes = float(os.environ.get('MINUTES') or 1); fmt = 'long' if minutes >= 3 else 'short'
+    for _ in range(3):
+        s = S.write_story(os.environ.get('TOPIC') or TOPIC, NOTE, fmt, minutes)
+        if S.safe(s): break
+    else: sys.exit('The story did not pass the safety check three times.')
+    s['minutes'] = minutes; d = S.OUT / ('cartoon-' + datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')); d.mkdir(parents=True, exist_ok=True); make(s, d)
+    now = datetime.datetime.now(datetime.timezone.utc); log = json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []
+    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' cartoon', title=s['title'], video='')
+    try:
+        if S.settings().get('yt'): x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    except Exception as e: print('YouTube problem:', e)
+    try: x['fb'] = S.facebook(d, s, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
+    except Exception as e: print('Facebook problem:', e)
+    log.append(x); S.LOG.write_text(json.dumps(log, ensure_ascii=False, indent=1), 'utf8'); S.say('কার্টুন ভিডিও শেষ: ' + s['title'])
+
+if __name__ == '__main__':
+    S.OUT.mkdir(exist_ok=True); cartoon_now()
