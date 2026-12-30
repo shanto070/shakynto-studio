@@ -539,7 +539,30 @@ def cover_art():
             try: picture(p + light, w, h, f); print('made', f.name, w, h); break
             except Exception as e: print('size', w, h, 'did not work:', e)
     subprocess.run(['git', 'add', '-f', 'cover'], cwd=HERE)
-if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('cover:'):
+def youtube_from_facebook(fb_id):
+    """Send a video that is already on the Facebook Page to the YouTube channel too (topic 'youtube:<Facebook video id>'). It goes public in about 15 minutes."""
+    c = fb_settings(); tok = c['token']
+    v = json.loads(http(FB + fb_id + '?' + urllib.parse.urlencode(dict(fields='source,title,description,thumbnails{uri,is_preferred,width}', access_token=tok)), {}, None))
+    if not v.get('source'): sys.exit('Facebook gave no download link for this video.')
+    d = OUT / ('facebook-' + fb_id); d.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(v['source'], timeout=300) as r, open(d / 'video.mp4', 'wb') as fh:
+        while b := r.read(1 << 20): fh.write(b)
+    th = sorted(v.get('thumbnails', {}).get('data', []), key=lambda t: (not t.get('is_preferred'), -t.get('width', 0)))
+    if th:
+        with urllib.request.urlopen(th[0]['uri'], timeout=100) as r: (d / 'thumbnail.jpg').write_bytes(r.read())
+    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
+    title = next((x['title'] for x in log if x.get('fb') == fb_id), v.get('title') or '')
+    text = v.get('description', ''); body = text.split('\n\n', 1)[1] if text.startswith(title) and '\n\n' in text else text
+    tags = ', '.join(dict.fromkeys(re.findall(r'#(\S+)', body)))
+    st = dict(format='long' if (d / 'thumbnail.jpg').exists() else 'short', yt=dict(title=title[:98], description=body, tags=tags))
+    at = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    vid = upload(d, st, at)
+    for x in log:
+        if x.get('fb') == fb_id: x['video'] = vid
+    LOG.write_text(json.dumps(log, ensure_ascii=False, indent=1), 'utf8')
+if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('youtube:'):
+    youtube_from_facebook(os.environ['TOPIC'].split(':', 1)[1].strip())
+elif __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('cover:'):
     cover_art()
 elif __name__ == '__main__' and '--facebook-now' in sys.argv:
     OUT.mkdir(exist_ok=True); facebook_now()
