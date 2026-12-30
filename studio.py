@@ -403,9 +403,11 @@ def cloud_day(minutes=None):
 # ---------- Facebook Page ----------
 FB = 'https://graph.facebook.com/v25.0/'
 def fb_settings():
-    """{"page": Page ID, "token": Page access token}, from the SHAKYNTO_FB secret or "fb" in settings.json."""
+    """{"page": Page ID, "token": Page access token}: from the FB_PAGE_ID and FB_PAGE_TOKEN secrets, the SHAKYNTO_FB secret, or "fb" in settings.json."""
     x = os.environ.get('SHAKYNTO_FB')
-    return json.loads(x) if x else settings().get('fb')
+    if x: return json.loads(x)
+    if os.environ.get('FB_PAGE_TOKEN'): return dict(page=os.environ.get('FB_PAGE_ID', ''), token=os.environ['FB_PAGE_TOKEN'])
+    return settings().get('fb')
 def fb_call(url, fields, body=None, headers=None):
     if body is None: return json.loads(http(url, {'Content-Type': 'application/x-www-form-urlencoded'}, urllib.parse.urlencode(fields).encode()))
     return json.loads(http(url + '?' + urllib.parse.urlencode(fields), headers or {}, body))
