@@ -13,6 +13,13 @@ on:
         description: "Only check the Facebook Page key, make nothing"
         type: boolean
         default: false
+      facebook_now:
+        description: "Make one short for the Facebook Page only and post it at once"
+        type: boolean
+        default: false
+      topic:
+        description: "Story idea for that Facebook short (optional)"
+        default: ""
 permissions:
   contents: write
 concurrency: daily
@@ -25,12 +32,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
-      - run: python studio.py ${{ inputs.check_facebook && '--fb-check' || '--daily' }}
+      - run: python studio.py ${{ inputs.check_facebook && '--fb-check' || (inputs.facebook_now && '--facebook-now' || '--daily') }}
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}       # the Facebook Page to post to; empty means YouTube only
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           MINUTES: ${{ inputs.minutes }}
+          TOPIC: ${{ inputs.topic }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: video, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
