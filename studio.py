@@ -573,41 +573,34 @@ def gh_get(url):
 def length(f):
     m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', subprocess.run([FF, '-i', str(f)], capture_output=True, text=True).stderr)
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
-def facebook_today():
-    """Send today's YouTube videos that are not on the Facebook Page yet (topic 'facebook:today'). A time already past goes up now; a later one is set for its YouTube time.
-    The video files come from the run artifacts; a file belongs to a video when it was made within 90 minutes before the upload and has the same length."""
+def facebook_today(plan=''):
+    """Put YouTube videos made before Facebook was connected on the Page too (topic 'facebook:...'). The YouTube key may only upload, so the files come from the run artifacts.
+    'facebook:list' prints the files found with their run, time and length. 'facebook:<folder>=<YouTube id>@<Dhaka hour>;...' posts each file: a past hour goes up now, a later one is set for that hour."""
     import io, zipfile
-    now = datetime.datetime.now(datetime.timezone.utc); day = (now + datetime.timedelta(hours=6)).date().isoformat()
-    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
-    todo = [x for x in log if x['day'] in (day, day + ' long') and x.get('video') and not x.get('fb')]
-    if not todo: return print('Everything of today is already on Facebook.')
-    info = {v['id']: v for v in json.loads(http('https://www.googleapis.com/youtube/v3/videos?' + urllib.parse.urlencode(dict(part='snippet,contentDetails,status', id=','.join(x['video'] for x in todo))),
-        {'Authorization': 'Bearer ' + yt_token(settings())}, None))['items']}
-    repo = os.environ.get('GH_REPO', 'shanto070/shakynto-studio'); files = []
+    now = datetime.datetime.now(datetime.timezone.utc); want = dict(x.split('=', 1) for x in plan.replace(',', ';').split(';') if '=' in x)
+    repo = os.environ.get('GH_REPO', 'shanto070/shakynto-studio'); found = {}
     for a in json.loads(gh_get(f'https://api.github.com/repos/{repo}/actions/artifacts?per_page=60'))['artifacts']:
         if a['expired'] or now - datetime.datetime.fromisoformat(a['created_at'].replace('Z', '+00:00')) > datetime.timedelta(hours=30): continue
         z = zipfile.ZipFile(io.BytesIO(gh_get(a['archive_download_url'])))
         for n in z.namelist():
             m = re.search(r'(\d{4}-\d\d-\d\d-\d{6})/video\.mp4$', n)
-            if not m: continue
-            d = OUT / 'from-artifacts' / m[1]; d.mkdir(parents=True, exist_ok=True); (d / 'video.mp4').write_bytes(z.read(n))
-            files.append((datetime.datetime.strptime(m[1], '%Y-%m-%d-%H%M%S').replace(tzinfo=datetime.timezone.utc), length(d / 'video.mp4'), d))
-    say(f'{len(files)}টা ভিডিও ফাইল পাওয়া গেছে')
-    for x in todo:
-        v = info.get(x['video'])
-        if not v: print('YouTube does not know', x['video']); continue
-        m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', v['contentDetails']['duration']); sec = int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + int(m[3] or 0)
-        up = datetime.datetime.fromisoformat(v['snippet']['publishedAt'].replace('Z', '+00:00'))
-        fit = [t for t in files if abs(t[1] - sec) <= 1.5 and datetime.timedelta(0) < up - t[0] < datetime.timedelta(minutes=90)]
-        if not fit: print('No file fits', x['title'], sec, up); continue
-        made, _, d = max(fit, key=lambda t: t[0]); files.remove((made, _, d))
-        st = dict(format='long' if x['day'].endswith('long') else 'short', yt=dict(title=x['title'], description=v['snippet']['description'].replace('\n\nছবি আর কণ্ঠ AI দিয়ে তৈরি।', '')))
-        at = v['status'].get('publishAt'); late = not at or datetime.datetime.fromisoformat(at.replace('Z', '+00:00')) < now + datetime.timedelta(minutes=20)
-        try: x['fb'] = facebook(d, st, (at or now.strftime('%Y-%m-%dT%H:%M:%S'))[:19] + 'Z', now=late)
+            if not m or (want and m[1] not in want): continue
+            d = OUT / 'from-artifacts' / m[1]; d.mkdir(parents=True, exist_ok=True); (d / 'video.mp4').write_bytes(z.read(n)); found[m[1]] = d
+            print(f"run {a['workflow_run']['id']} | made {m[1]} UTC | {length(d / 'video.mp4'):.1f} s")
+    if not want: return
+    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
+    for folder, rest in want.items():
+        vid, hour = (rest.split('@') + [''])[:2]; x = next((e for e in log if e.get('video') == vid.strip()), None); d = found.get(folder.strip())
+        if not (x and d): print('Skipped', folder, rest, '(no such file or YouTube id)'); continue
+        if x.get('fb'): print('Already on Facebook:', x['title']); continue
+        st = dict(title=x['title'], format='long' if x['day'].endswith('long') else 'short')
+        st.update(ask_json(f'Write for a Bangla anime-style story video titled "{x["title"]}". Return JSON only: {{"description": 2 or 3 natural Bangla sentences that make people want to watch, without the ending, "tags": 12 to 15 short tags in Bangla and English}}', .8))
+        seo(st, d); at = (now + datetime.timedelta(hours=6)).replace(hour=int(hour or 0), minute=0, second=0, microsecond=0) - datetime.timedelta(hours=6)
+        try: x['fb'] = facebook(d, st, at.strftime('%Y-%m-%dT%H:%M:%SZ'), now=at < now + datetime.timedelta(minutes=20))
         except Exception as e: print('Facebook problem with', x['title'], e)
         LOG.write_text(json.dumps(log, ensure_ascii=False, indent=1), 'utf8')
 if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('facebook:'):
-    facebook_today()
+    facebook_today(os.environ['TOPIC'].split(':', 1)[1].strip().replace('list', ''))
 elif __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('youtube:'):
     youtube_from_facebook(os.environ['TOPIC'].split(':', 1)[1].strip())
 elif __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('cover:'):
