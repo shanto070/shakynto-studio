@@ -448,14 +448,25 @@ def make(s, d):
 
 TOPIC = 'a funny or heart-touching everyday Bangladeshi story that people share: a dream, a family, friends, a small win against the odds, with a twist at the end'
 NOTE = 'Made as a 2D cartoon for YouTube and Facebook. The first sentence must stop people from scrolling, people should feel something, and the last line should make them share it and comment. Mostly the people\'s own spoken lines and a narrator, simple to show with people acting.'
+def preview(d):
+    """A small copy and a few stills in the repo's preview folder, to look at before anything is posted."""
+    p = S.HERE / 'preview'; p.mkdir(exist_ok=True)
+    for f in p.glob('*'): f.unlink()
+    S.run(['-i', str(d / 'video.mp4'), '-vf', 'scale=-2:540', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-c:a', 'aac', '-b:a', '64k', str(p / 'cartoon.mp4')], d)
+    total = S.length(d / 'video.mp4') or 30
+    for k in range(8): S.run(['-ss', f'{total * (k + .5) / 8:.2f}', '-i', str(d / 'video.mp4'), '-frames:v', '1', '-vf', 'scale=-2:720', '-q:v', '4', str(p / f'still{k}.jpg')], d)
+    (p / 'story.json').write_text((d / 'story.json').read_text('utf8'), 'utf8'); S.subprocess.run(['git', 'add', '-f', 'preview'], cwd=S.HERE)
 def cartoon_now():
-    """Write, make and post one cartoon video now: Facebook at once, YouTube public in about 15 minutes."""
-    minutes = float(os.environ.get('MINUTES') or 1); fmt = 'long' if minutes >= 3 else 'short'
+    """Write, make and post one cartoon video now: Facebook at once, YouTube public in about 15 minutes.
+    A story idea starting with 'draft:' only makes the video and puts a small copy in the preview folder."""
+    minutes = float(os.environ.get('MINUTES') or 1); fmt = 'long' if minutes >= 3 else 'short'; topic = os.environ.get('TOPIC', '').strip(); draft = topic.lower().startswith('draft:')
+    if draft: topic = topic[6:].strip()
     for _ in range(3):
-        s = S.write_story(os.environ.get('TOPIC') or TOPIC, NOTE, fmt, minutes)
+        s = S.write_story(topic or TOPIC, NOTE, fmt, minutes)
         if S.safe(s): break
     else: sys.exit('The story did not pass the safety check three times.')
     s['minutes'] = minutes; d = S.OUT / ('cartoon-' + datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')); d.mkdir(parents=True, exist_ok=True); make(s, d)
+    if draft: return preview(d)
     now = datetime.datetime.now(datetime.timezone.utc); log = json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []
     x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' cartoon', title=s['title'], video='')
     try:
