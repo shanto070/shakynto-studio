@@ -349,7 +349,11 @@ def seo(s, d):
     for x in s.get('tags', []):
         x = str(x).replace('#', '').replace(',', ' ').strip()
         if x and n + len(x) + 3 < 480: tags.append(x); n += len(x) + 3
-    hs = ' '.join('#' + re.sub(r'\s+', '', x) for x in tags[:3]); s['yt'] = dict(title=s['title'][:98], description=f'{s.get("description", "")}\n\nগল্প ও ভিডিও: Shakynto\n{hs}', tags=', '.join(tags))
+    hl, seen = [], set()                     # the story's own tags first (YouTube shows three above the title), then the channel's own
+    for x in tags[:12] + ['Shakynto', 'BanglaStory', 'BanglaAnime'] + (['Shorts'] if s.get('format') == 'short' else []):
+        h = re.sub(r"[\s#,.!?'\"()\-–:;।]+", '', x)
+        if h and h.lower() not in seen: seen.add(h.lower()); hl.append('#' + h)
+    hs = ' '.join(hl[:15]); s['yt'] = dict(title=s['title'][:98], description=f'{s.get("description", "")}\n\nগল্প ও ভিডিও: Shakynto\n{hs}', tags=', '.join(tags))
     (d / 'youtube.txt').write_text('TITLE\n{title}\n\nDESCRIPTION\n{description}\n\nTAGS\n{tags}\n'.format(**s['yt']), 'utf8')
 def make(s, d=None):
     d = d or OUT / datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S'); d.mkdir(parents=True, exist_ok=True); s.setdefault('format', 'short'); W, H = SIZES[s['format']]
@@ -384,7 +388,7 @@ def upload(d, s, public_at):
         try: http(f'https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}', {'Authorization': 'Bearer ' + tok, 'Content-Type': 'image/jpeg'}, (d / 'thumbnail.jpg').read_bytes())
         except RuntimeError as e: print('Thumbnail not set:', e)
     say(f'YouTube-এ গেছে: https://youtu.be/{vid}, প্রকাশ হবে {public_at}'); return vid
-TIMES = [12, 16, 20]  # hours in Dhaka at which the day's shorts go public, one short for each
+TIMES = [10, 16, 20]  # hours in Dhaka at which the day's shorts go public, one short for each
 LONG = (5, 21)        # one long video a day: (minutes, hour in Dhaka it goes public); None turns it off
 def cloud_day(minutes=None):
     """One day's work in the cloud: write, check, make, send, remember."""
