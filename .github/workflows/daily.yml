@@ -21,9 +21,14 @@ on:
         description: "Story idea for that Facebook short or the cartoon (optional)"
         default: ""
       cartoon:
-        description: "Make a moving 2D cartoon story instead (length and story idea above) and post it to YouTube and Facebook"
+        description: "Make a cartoon instead (length and story idea above) and post it to YouTube and Facebook"
         type: boolean
         default: false
+      kind:
+        description: "Cartoon style: a moving 2D story, or a 3D why-and-what-if explainer like popular Bangla Reels"
+        type: choice
+        options: ["2D story", "3D explainer"]
+        default: "2D story"
 permissions:
   contents: write
   actions: read      # lets a run fetch earlier runs' videos
@@ -52,6 +57,7 @@ jobs:
       - if: ${{ inputs.cartoon }}
         run: python cartoon.py
         env:
+          KIND: ${{ inputs.kind }}
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
