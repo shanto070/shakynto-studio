@@ -574,6 +574,96 @@ def make(s, d):
     stage_frame(surf.getCanvas(), 1280, 720, plan, plan['scenes'][k], 1.2, du[k], 0, plan['cast'], bgs); surf.makeImageSnapshot().save(str(d / 'img' / 'thumb.png'), skia.kPNG)
     S.say('থাম্বনেল আর SEO'); S.thumbnail(s, d); S.seo(s, d); return d
 
+# ---------- 3D "why / what if" explainers, like popular Bangla Reels ----------
+STYLE3D = ('Stylized 3D cartoon render like a cheerful animated short or mobile game: smooth rounded shapes, bright saturated colours, soft global illumination, gentle shadows, '
+           'clean simple textures, everyday Dhaka Bangladesh setting, signboards blank. No text, no letters, no numbers, no logo, no watermark. ')
+HOST = ('Host: a cheerful young Bangladeshi man in his twenties, short wavy black hair, round glasses, a teal t-shirt with a small yellow lightning bolt, khaki trousers, '
+        'big expressive eyes, stylized 3D cartoon character.')
+CURIOUS = 'a "why" or "what if" question about something everyone in Bangladesh sees every day: a vehicle, a machine, electricity, water, food, the weather, a building or a road'
+EXPLAIN = '''You write short Bangla curiosity videos for Facebook Reels and YouTube, the kind that go viral in Bangladesh.
+Topic: {topic}. Do not reuse these earlier titles: {old}.
+Shape: open with the question in a way that stops scrolling; try a funny or silly idea first ("what if we just ...?") and show, step by step, what really happens
+(the dramatic moment), then explain the real reason in simple words a 12-year-old gets, then a satisfying last line that asks people to comment or share.
+Facts must be correct and simple. If something is dangerous, say so and mark that scene "warn": true. Spoken Bangla, lively, like a friend talking. {n} scenes; each "say" is one short sentence.
+Return JSON only: {{"title": Bangla title under 70 characters that is itself the question, "thumb_text": 2 to 4 Bangla words, "thumb_art": English picture idea for the thumbnail with the host and the object,
+"description": 3 to 5 Bangla sentences, "tags": 12 to 18 tags in Bangla and English, "mood": "happy|tense|mystery|calm",
+"scenes": [{{"say": Bangla narration, "art": English description of one 3D cartoon shot: the object or place, what happens, camera angle (the host may appear),
+"cast": "main" if the host is seen, else "none", "move": "push|pull|left|right|up|down|impact", "mark": "none|arrow|ring|sparks|splash|check|cross|question|heat|smoke|fire",
+"at": "center|top|bottom|left|right" (where the mark points), "warn": true or false}}]}}'''
+def write_explainer(topic, minutes):
+    n = max(10, min(40, round(minutes * 60 / 4.2)))
+    s = S.ask_json(EXPLAIN.format(topic=topic or CURIOUS, old=S.titles(), n=f'{n - 2} to {n + 2}'), 1.0)
+    if not s.get('scenes'): raise RuntimeError('The explainer came back empty.')
+    s['character'] = HOST; s['format'] = 'long' if minutes >= 3 else 'short'
+    for x in s['scenes']: x['cast'] = x.get('cast') if x.get('cast') in ('main', 'none') else 'none'; x.setdefault('fx', 'none')
+    return s
+
+AT = dict(center=(.5, .48), top=(.5, .3), bottom=(.5, .66), left=(.3, .48), right=(.7, .48))
+def mark(cv, W, H, kind, at, t):
+    """Moving signs on top of a picture: arrows, a ring, sparks, a splash, a tick or a cross, heat, smoke or fire."""
+    x, y = AT.get(at, AT['center']); x, y = x * W, y * H; m = min(W, H); pop = min(1, t * 5) ** .6
+    if kind == 'arrow':
+        b = math.sin(t * 7) * m * .015; cv.save(); cv.translate(x - m * .16 + b, y - m * .16 + b); cv.rotate(45); cv.scale(pop, pop)
+        q = path([(-m * .02, -m * .09), (m * .02, -m * .09), (m * .02, 0), (m * .05, 0), (0, m * .06), (-m * .05, 0), (-m * .02, 0)]); cv.drawPath(q, P('#ff9f1a')); cv.drawPath(q, P('#ffffff', m * .006)); cv.restore()
+    elif kind == 'ring':
+        r = m * (.13 + .015 * math.sin(t * 6)) * pop; cv.drawCircle(x, y, r, P('#ffd32a', m * .012)); cv.drawCircle(x, y, r * 1.12, P('#ffd32a', m * .004, 120))
+    elif kind == 'sparks':
+        R = random.Random(int(t * 12))
+        for k in range(6):
+            a = R.uniform(0, 6.28); r0, r1 = m * .05, m * R.uniform(.12, .2); pts = [(x + math.cos(a) * r0, y + math.sin(a) * r0)]
+            for j in range(1, 5): rr = r0 + (r1 - r0) * j / 4; aa = a + R.uniform(-.25, .25); pts.append((x + math.cos(aa) * rr, y + math.sin(aa) * rr))
+            q = path(pts, False); cv.drawPath(q, P('#74b9ff', m * .012, 160)); cv.drawPath(q, P('#ffffff', m * .004))
+        if int(t * 12) % 3 == 0: cv.drawRect(skia.Rect(0, 0, W, H), P('#dff3ff', 0, 60))
+    elif kind == 'splash':
+        for k in range(16):
+            a = k / 16 * 6.28 + .2; u = (t * 1.4) % 1; r = m * (.04 + .22 * u); cv.drawCircle(x + math.cos(a) * r, y + math.sin(a) * r * .7 - m * .1 * math.sin(u * math.pi), m * .012 * (1 - u * .6), P('#4aa3ff', 0, int(230 * (1 - u))))
+    elif kind in ('check', 'cross'):
+        cx, cy, r = W * .82, H * .2, m * .07 * (1 + .25 * max(0, 1 - t * 4)) * pop; cv.drawCircle(cx, cy, r, P('#2ecc71' if kind == 'check' else '#e74c3c')); cv.drawCircle(cx, cy, r, P('#ffffff', m * .008))
+        if kind == 'check': cv.drawPath(path([(cx - r * .45, cy), (cx - r * .1, cy + r * .38), (cx + r * .5, cy - r * .35)], False), P('#ffffff', m * .016))
+        else: cv.drawLine(cx - r * .4, cy - r * .4, cx + r * .4, cy + r * .4, P('#ffffff', m * .016)); cv.drawLine(cx + r * .4, cy - r * .4, cx - r * .4, cy + r * .4, P('#ffffff', m * .016))
+    elif kind == 'question':
+        b = -abs(math.sin(t * 5)) * m * .03; cv.save(); cv.translate(W * .8, H * .22 + b); cv.scale(m / 140 * pop, m / 140 * pop); bubble(cv, 0, 0, 1, '?', t); cv.restore()
+    elif kind == 'heat':
+        for k in range(5):
+            u = (t * .6 + k / 5) % 1; xx = x + (k - 2) * m * .05; pts = [(xx + math.sin(u * 9 + j) * m * .012, y - m * .04 - u * m * .18 - j * m * .02) for j in range(6)]
+            cv.drawPath(path(pts, False), P('#ff6b6b', m * .007, int(200 * math.sin(u * math.pi))))
+    elif kind in ('smoke', 'fire'):
+        for k in range(9 if kind == 'smoke' else 14):
+            u = (t * (.5 if kind == 'smoke' else 1.4) + noise(k)) % 1; xx = x + (noise(k, 2) - .5) * m * .14 + math.sin(t * 3 + k) * m * .01; yy = y - u * m * (.25 if kind == 'smoke' else .12); r = m * (.03 + .05 * u) if kind == 'smoke' else m * .035 * (1 - u)
+            cv.drawCircle(xx, yy, r, P('#8d8d8d' if kind == 'smoke' else ['#ff4d00', '#ff9500', '#ffd000'][k % 3], 0, int((150 if kind == 'smoke' else 230) * (1 - u))))
+
+def explainer_make(s, d):
+    """3D-style curiosity video: painted 3D cartoon shots, camera moves, moving signs, voice, music and captions."""
+    W, H = S.SIZES[s['format']]; old_style = S.STYLE; S.STYLE = STYLE3D
+    try: S.pictures(s, d)
+    finally: S.STYLE = old_style
+    (d / 'story.json').write_text(json.dumps(s, ensure_ascii=False, indent=1), 'utf8')
+    v = S.voice(s, d); du = S.timing(s, v); S.say('গান তৈরি হচ্ছে'); S.soundtrack(s, v, du, d); S.captions(s, du, d, W, H)
+    a = (d / 'captions.ass').read_text('utf8'); size = 64 if H > W else 54
+    a = a.replace('\n\n[Events]', f'\nStyle: Wn,ShakyntoBangla,{size},&H00FFFFFF,&H003030E0,&H003030E0,0,3,{size // 6},0,8,20,20,{H // 9},1\n\n[Events]', 1); t0 = 0; extra = []
+    for x, q in zip(s['scenes'], du):
+        if x.get('warn'): extra.append(f'Dialogue: 2,{S.ts(t0 + .1)},{S.ts(t0 + q)},Wn,' + r'{\fad(120,120)}বিপজ্জনক • বাড়িতে চেষ্টা করবেন না')
+        t0 += q
+    (d / 'captions.ass').write_text(a + ('\n' + '\n'.join(extra) if extra else ''), 'utf8')
+    im = [S.load(next((d / 'img').glob(f'{i:02}.*'))) for i in range(len(du))]; N = sum(max(1, round(q * S.FPS)) for q in du); rel = d.relative_to(S.HERE).as_posix()
+    buf = np.zeros((H, W, 4), np.uint8); surf = skia.Surface(buf); cv = surf.getCanvas()
+    def frame(i, t):
+        x = s['scenes'][i]; f = S.camera(im[i], x.get('move', 'push'), min(1.12, t / du[i]), t, W, H); buf[:, :, :3] = f[:, :, ::-1]; buf[:, :, 3] = 255
+        if x.get('mark', 'none') != 'none' and t > .25: mark(cv, W, H, x['mark'], x.get('at', 'center'), t - .25)
+        surf.flushAndSubmit(); return buf[:, :, [2, 1, 0]].copy()
+    def frames():
+        c = 0
+        for i, q in enumerate(du):
+            for k in range(max(1, round(q * S.FPS))):
+                f = frame(i, k / S.FPS)
+                if i and k < 7: g = frame(i - 1, du[i - 1] + k / S.FPS); a2 = (k + 1) / 8; f = (g * (1 - a2) + f * a2).astype(np.uint8)
+                c += 1
+                if c % 300 == 0: S.say(f'ভিডিও তৈরি হচ্ছে: {100 * c // N}%')
+                yield f.tobytes()
+    S.run(['-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(S.FPS), '-i', '-', '-i', str(d / 'sound.wav'), '-vf', f'ass={rel}/captions.ass:fontsdir=fonts',
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(d / 'video.mp4')], d, frames())
+    S.say('থাম্বনেল আর SEO'); S.thumbnail(s, d); S.seo(s, d); return d
+
 TOPIC = 'a funny or heart-touching everyday Bangladeshi story that people share: a dream, a family, friends, a small win against the odds, with a twist at the end'
 NOTE = ('Made as a 2D cartoon for YouTube and Facebook. A believable everyday story from Bangladesh, no science fiction, no magic, no disasters. '
         'The first sentence must stop people from scrolling, people should feel something, and the last line should make them share it and comment. '
@@ -591,14 +681,16 @@ def cartoon_now():
     A story idea starting with 'draft:' only makes the video and puts a small copy in the preview folder."""
     minutes = float(os.environ.get('MINUTES') or 1); fmt = 'long' if minutes >= 3 else 'short'; topic = os.environ.get('TOPIC', '').strip(); draft = topic.lower().startswith('draft:')
     if draft: topic = topic[6:].strip()
+    three_d = os.environ.get('KIND', '').lower().startswith('3d')
     for _ in range(3):
-        s = S.write_story(topic or TOPIC, NOTE, fmt, minutes)
+        s = write_explainer(topic, minutes) if three_d else S.write_story(topic or TOPIC, NOTE, fmt, minutes)
         if S.safe(s): break
     else: sys.exit('The story did not pass the safety check three times.')
-    s['minutes'] = minutes; d = S.OUT / ('cartoon-' + datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')); d.mkdir(parents=True, exist_ok=True); make(s, d)
+    s['minutes'] = minutes; d = S.OUT / (('explain-' if three_d else 'cartoon-') + datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')); d.mkdir(parents=True, exist_ok=True)
+    explainer_make(s, d) if three_d else make(s, d)
     if draft: return preview(d)
     now = datetime.datetime.now(datetime.timezone.utc); log = json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []
-    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' cartoon', title=s['title'], video='')
+    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + (' explainer' if three_d else ' cartoon'), title=s['title'], video='')
     try:
         if S.settings().get('yt'): x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
     except Exception as e: print('YouTube problem:', e)
