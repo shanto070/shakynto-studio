@@ -1,164 +1,195 @@
 {
- "title": "ঢাকার সাইবার ক্যাফে ও রিঅ্যাক্টর কোডের মেয়ে",
- "thumb_text": "রিকশাওয়ালার মেয়ে হ্যাকার?",
- "thumb_art": "A neon-lit cyber cafe interior in futuristic Dhaka, a young Bangladeshi girl with glowing blue digital code reflecting on her eyes as she types fast.",
- "description": "ঢাকার এক সাধারণ রিকশাচালকের মেয়ে আয়েশা সবার অলক্ষে এক পুরানো সাইবার ক্যাফেতে বসে কোডিং শেখে। শহরের পুরো পাওয়ার গ্রিড যখন এক কৃত্রিম বুদ্ধিমত্তার দখলে চলে যায়, তখন তার বাবাকে বাঁচাতে আয়েশা কী সিদ্ধান্ত নেয়? একটি সায়েন্স ফিকশন সাইবার ক্যাফে গল্প যা পরিবারের ভালোবাসার শক্তিকে দেখায়। শেষ মুহূর্তটি আপনার চোখে জল আনবেই।",
+ "title": "ঘড়ির কাঁটা আর বাবার মাটির ব্যাংক",
+ "thumb_text": "বাবার জমানো শেষ সিক্কা",
+ "thumb_art": "An emotional Bangladeshi father in torn traditional clothing holding a broken clay piggy bank while hugging his son who holds a mark sheet.",
+ "description": "প্রতিটি দিন একজন রিকশাচালকের জন্য সংগ্রাম। কিন্তু ছেলের পরীক্ষার ফি জমা দেওয়ার শেষ দিনে ঘড়ির কাঁটার সাথে দৌড়ে বাবা কি পারবে সময়মতো ফি জমা দিতে?",
  "tags": [
   "Bangla Anime",
-  "SciFi Dhaka",
-  "Cyberpunk Bangladesh",
-  "Father Daughter Love",
-  "Code",
   "Shakynto",
-  "Bangla Story",
-  "Animation Series",
-  "Futuristic Story",
-  "Motivatioanl Bangla",
-  "Emotional Cartoon",
-  "Cyber Cafe"
+  "Father Son Story",
+  "Emotional Bangla Story",
+  "Rickshaw Puller Life",
+  "Bangladesh Story",
+  "Result Day",
+  "2D Animation",
+  "Bangla Cartoon",
+  "Motivation Bangla",
+  "Sacrifice of Father",
+  "Inspiring Story",
+  "Bangla Audio Story"
  ],
- "mood": "mystery",
- "character": "Ayesha, a 16-year-old Bangladeshi girl with sharp dark eyes, short black hair tied in a small ponytail, wearing a faded red cotton salwar kameez with glowing silver cables wrapped under her cuffs.",
+ "mood": "tense",
+ "character": "Rahim, a 42-year-old Bangladeshi rickshaw puller with sunken eyes, short dark hair mixed with grey, wearing a faded blue cotton shirt and a traditional checkered lungi.",
  "scenes": [
   {
-   "say": "যে রাতে পুরো ঢাকার পাওয়ার গ্রিড একটা রহস্যময় ডিজিটাল ভাইরাসে বন্ধ হয়ে গেল, সেদিন কেবল আমার বাবার রিকশার ব্যাকলাইটটা জ্বলছিল।",
-   "art": "Futuristic Dhaka street at dark night, wide angle camera shot, neon billboards flickering off, futuristic auto-rickshaw glowing faintly in the dim light.",
-   "cast": "none",
-   "move": "pull",
+   "say": "বিকেল চারটের মধ্যে স্কুলের পরীক্ষার ফি জমা না দিলে শফিকের পড়ালেখা বন্ধ হয়ে যাবে।",
+   "art": "A humble wooden room in a Bangladeshi village, afternoon light fading through the window, Rahim rapidly shaking a heavy clay piggy bank, eye level shot.",
+   "cast": "main",
+   "move": "impact",
+   "fx": "dust",
+   "stage": {
+    "place": "room",
+    "time": "day",
+    "camera": "wide",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "shofik",
+      "at": "center",
+      "action": "sad",
+      "emotion": "sad",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "রহিম পেডেলে গায়ের সব জোর ঢেলে দেয়, যেন সময়ের সাথে পাল্লা দিচ্ছে।",
+   "art": "A busy Bangladeshi small town street, Rahim pulling a traditional red and green painted rickshaw violently under bright hot sunlight, low angle fast tracking shot.",
+   "cast": "main",
+   "move": "right",
+   "fx": "speed",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "camera": "wide",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "rahim",
+      "at": "center",
+      "action": "run_in",
+      "emotion": "nervous",
+      "holds": "rickshaw"
+     }
+    ]
+   }
+  },
+  {
+   "say": "হঠাৎ পেছনের চাকা পাংচার হয়ে যায়, ঘড়িতে তখন সাড়ে তিনটে বেজে গেছে।",
+   "art": "Rickshaw tire goes flat on a dusty road edge, Rahim kneeling down frantically with sweat dripping off his forehead, close-up shot.",
+   "cast": "main",
+   "move": "down",
    "fx": "dust",
    "stage": {
     "place": "street",
-    "time": "night",
-    "camera": "wide",
-    "fx": "flash",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "father",
-      "at": "center",
-      "action": "hold",
-      "emotion": "confused",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "বাবা ভেবেছিল আমি কলেজে পড়ি, কিন্তু আমি প্রতিদিন অলিগলির এক পুরোনো সাইবার ক্যাফেতে লুকিয়ে কোডিং শিখতাম।",
-   "art": "Inside a dim neon-lit cyber cafe, Ayesha sitting at a high-tech computer terminal, glowing futuristic code reflecting on her face, camera focused on her focused eyes.",
-   "cast": "main",
-   "move": "push",
-   "fx": "rays",
-   "stage": {
-    "place": "office",
-    "time": "day",
-    "camera": "wide",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "ayesha",
-      "at": "center",
-      "action": "sit",
-      "emotion": "thinking",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "ক্যাফের মালিক করিম ভাই বলতেন, 'আয়েশা, এই জটিল কোড দিয়ে তুই সত্যিই কিছু একটা করে দেখাবি।'",
-   "art": "Karim, a 45-year-old tech guy with glasses and a beard in a faded denim jacket, standing behind Ayesha while she points at the holographic computer screen.",
-   "cast": "other",
-   "move": "left",
-   "fx": "none",
-   "stage": {
-    "place": "office",
     "time": "day",
     "camera": "close",
     "fx": "none",
-    "speaker": "করিম ভাই",
+    "speaker": "narrator",
     "people": [
      {
-      "id": "karim",
+      "id": "rahim",
+      "at": "center",
+      "action": "sad",
+      "emotion": "scared",
+      "holds": "rickshaw"
+     }
+    ]
+   }
+  },
+  {
+   "say": "রিকশা রাস্তার পাশে রেখে মাটির ব্যাংক বুকের কাছে চেপে স্কুলের দিকে দৌড়ায় রহিম।",
+   "art": "Rahim running barefoot along the paved street, holding the tightly wrapped clay pot against his chest, high angle medium shot.",
+   "cast": "main",
+   "move": "left",
+   "fx": "speed",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "camera": "pan",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "rahim",
       "at": "left",
+      "action": "run_in",
+      "emotion": "nervous",
+      "holds": "money"
+     }
+    ]
+   }
+  },
+  {
+   "say": "স্কুলের অফিস বন্ধ হওয়ার ঠিক আগে হাঁপাতে হাঁপাতে ঢোকে রহিম— 'স্যার, আমার ছেলের ফি-টা নিয়ে নিন!'",
+   "art": "School office gate, Rahim standing exhausted before an older male teacher aged 50 with glasses and a white panjabi, holding out small metallic coins, medium shot.",
+   "cast": "other",
+   "move": "push",
+   "fx": "none",
+   "stage": {
+    "place": "school",
+    "time": "day",
+    "camera": "wide",
+    "fx": "none",
+    "speaker": "rahim",
+    "people": [
+     {
+      "id": "rahim",
+      "at": "left",
+      "action": "talk",
+      "emotion": "nervous",
+      "holds": "money"
+     },
+     {
+      "id": "teacher",
+      "at": "right",
+      "action": "idle",
+      "emotion": "neutral",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "শিক্ষক নরম গলায় বলেন, 'রহিম ভাই, শফিকের পার্টটাইম কাজের টাকায় ও তো দুপুরেই ফি জমা দিয়ে গেছে!'",
+   "art": "The smiling school master pointing towards the hallway, light sun rays entering through the corridor, wide eye-level shot.",
+   "cast": "other",
+   "move": "right",
+   "fx": "rays",
+   "stage": {
+    "place": "school",
+    "time": "day",
+    "camera": "close",
+    "fx": "none",
+    "speaker": "teacher",
+    "people": [
+     {
+      "id": "teacher",
+      "at": "center",
       "action": "talk",
       "emotion": "happy",
       "holds": "none"
-     },
-     {
-      "id": "ayesha",
-      "at": "right",
-      "action": "sit",
-      "emotion": "happy",
-      "holds": "none"
      }
     ]
    }
   },
   {
-   "say": "হঠাৎ খবর এলো, ব্ল্যাকআউটের কারণে ফ্লাইওভারের স্বয়ংক্রিয় সিগন্যাল বন্ধ হয়ে বাবাকে একটা বিপজ্জনক মোড়ে আটকে ফেলেছে!",
-   "art": "Low angle view of a massive metal flyover under dark storm clouds, futuristic drones hovering dangerously around a single manual rickshaw.",
-   "cast": "none",
-   "move": "impact",
-   "fx": "rain",
-   "stage": {
-    "place": "office",
-    "time": "night",
-    "camera": "close",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "ayesha",
-      "at": "center",
-      "action": "shocked",
-      "emotion": "scared",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "আমি এক সেকেন্ডও দেরি না করে কীবোর্ডে আমার তৈরি ব্যাকআপ কোড চালিয়ে শহরের পাওয়ার সিগন্যাল বাইপাস করতে শুরু করলাম।",
-   "art": "Close-up of Ayesha's hands flying across a mechanical keyboard, digital blue light particles floating off the keys in speed motion.",
-   "cast": "main",
-   "move": "push",
-   "fx": "speed",
-   "stage": {
-    "place": "office",
-    "time": "night",
-    "camera": "push",
-    "fx": "sparkle",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "ayesha",
-      "at": "center",
-      "action": "sit",
-      "emotion": "thinking",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "মুহূর্তের মধ্যে বাবার মোড়ের সিগন্যাল লাইট নীল হয়ে জ্বলে উঠলো, আর তার রিকশার সামনের সেফটি ব্যারিয়ার খুলে গেল।",
-   "art": "Ayesha's father Rahmat, a 50-year-old tired Bangladeshi man in a worn lungi and vest, looking up in awe as neon blue barrier lights illuminate his path.",
+   "say": "বারান্দা দিয়ে হেঁটে আসে ১৪ বছরের শফিক, তার হাতে পরীক্ষার এডমিট কার্ড।",
+   "art": "Shofik, a 14-year-old boy with neatly combed black hair, wearing a clean white school uniform with blue trousers, holding an exam admit card, walking forward.",
    "cast": "other",
-   "move": "up",
+   "move": "push",
    "fx": "rays",
    "stage": {
-    "place": "street",
-    "time": "night",
+    "place": "school",
+    "time": "day",
     "camera": "wide",
     "fx": "sparkle",
     "speaker": "narrator",
     "people": [
      {
-      "id": "father",
-      "at": "center",
-      "action": "happy",
+      "id": "shofik",
+      "at": "right",
+      "action": "walk_in",
+      "emotion": "happy",
+      "holds": "ticket"
+     },
+     {
+      "id": "rahim",
+      "at": "left",
+      "action": "idle",
       "emotion": "surprised",
       "holds": "none"
      }
@@ -166,54 +197,24 @@
    }
   },
   {
-   "say": "রেডিওতে উদ্ধার পাওয়ার খবর শুনে পাওয়ার গ্রিডের মনিটরে ছোট করে লেখা উঠলো 'সিস্টেম রিস্টোরড বাই আয়েশা'।",
-   "art": "A small holographic terminal screen showing 'System Restored by Ayesha', viewed from a street perspective with crowds gasping.",
-   "cast": "none",
-   "move": "right",
-   "fx": "dust",
-   "stage": {
-    "place": "office",
-    "time": "night",
-    "camera": "close",
-    "fx": "sparkle",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "ayesha",
-      "at": "center",
-      "action": "happy",
-      "emotion": "proud",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "বাসায় ফিরে বাবা আমাকে জড়িয়ে ধরে বললেন, 'আজকে বুঝলাম, আমার মেয়েটা শহরের অন্ধকার দূর করতে শিখে গেছে।'",
-   "art": "Emotional close-up under a quiet blue streetlight, Rahmat holding Ayesha's shoulders gently, crying with pride, warm anime backlight.",
+   "say": "'বাবা, তোমার মাটির ব্যাংক ভাঙতে হবে না। এবার পরীক্ষাটা ভালো দিয়ে আমি তোমার কষ্ট দূর করব।'",
+   "art": "Shofik hugging his tearful father Rahim tightly in the school yard, golden evening sunlight framing them warmly, beautiful medium close-up shot.",
    "cast": "other",
-   "move": "pull",
+   "move": "up",
    "fx": "none",
    "stage": {
-    "place": "home",
-    "time": "night",
+    "place": "school",
+    "time": "day",
     "camera": "close",
     "fx": "hearts",
-    "speaker": "বাবা",
+    "speaker": "shofik",
     "people": [
      {
-      "id": "father",
-      "at": "left",
+      "id": "shofik",
+      "at": "center",
       "action": "talk",
-      "emotion": "love",
-      "holds": "none"
-     },
-     {
-      "id": "ayesha",
-      "at": "right",
-      "action": "happy",
-      "emotion": "love",
-      "holds": "none"
+      "emotion": "proud",
+      "holds": "ticket"
      }
     ]
    }
