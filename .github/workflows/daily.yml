@@ -1,13 +1,13 @@
 name: Daily short
 on:
-  schedule:                    # GitHub sometimes skips a time, so there are three; a finished day is not repeated
-    - cron: "17 2 * * *"       # 08:17 in Dhaka
-    - cron: "41 4 * * *"       # 10:41
-    - cron: "23 7 * * *"       # 13:23
+  schedule: # GitHub sometimes skips a time, so there are three; a finished day is not repeated
+    - cron: "17 2 * * *" # 08:17 in Dhaka
+    - cron: "41 4 * * *" # 10:41
+    - cron: "23 7 * * *" # 13:23
   workflow_dispatch:
     inputs:
       minutes:
-        description: "Length for an extra video, such as 5. Empty: today's short."
+        description: "Length for an extra video, such as 5. Empty: today's shorts and long video."
         default: ""
 permissions:
   contents: write
@@ -15,7 +15,7 @@ concurrency: daily
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +28,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: video, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
-      - run: |
+      - if: always() # also after a failure, so videos already sent are not made again
+        run: |
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add titles.json && git commit -m "Remember today's title" && git push || echo "Nothing new"
+          git add titles.json && git commit -m "Remember today's titles" && git push || echo "Nothing new"
