@@ -184,6 +184,35 @@ def place_rooftop(cv, W, H, g, tod, t):
     for k in range(5): rrect(cv, W * .74 + k * 40, g - H * .12, 30, H * .06, 4, P(['#e84393', '#0984e3', '#fdcb6e', '#00b894', '#ffffff'][k]))
 PLACES = dict(room=place_room, home=place_home, street=place_street, village=place_village, office=place_office, cafe=lambda cv, W, H, g, tod, t: place_cafe(cv, W, H, g, tod, t), station=place_station, school=place_school, stage=place_stage, market=place_market, rooftop=place_rooftop)
 
+# painted places: one picture per place and time, made once per story; the drawn places above are the fallback
+PLACE_ART = dict(
+    room='a small bedroom in a Dhaka flat: a single bed with a blue sheet, a study table with books and a lamp, a window with curtains, a ceiling fan, painted walls, a tiled floor',
+    home='a modest Bangladeshi living room: a wooden sofa with cushions, a wall clock, a glass showcase cabinet, a window with curtains, a tiled floor',
+    street='a lively Dhaka street: colourful old buildings, shop fronts with blank signboards, tangled electric wires, parked rickshaws far away, a footpath and the road in front',
+    village='a Bangladeshi village: a mud path, green paddy fields, a tin-roof house, banana and coconut trees, a small pond',
+    office='a modern office in Dhaka: desks with computers, office chairs, big glass windows with the city outside, potted plants',
+    cafe='a small cyber cafe in Dhaka: a row of old computers on wooden desks, plastic chairs, plain posters on the wall, a ceiling fan',
+    station='a Bangladeshi railway station platform: a yellow edge line, pillars and a curved roof, a bench, rail tracks, a train far away',
+    school='a Bangladeshi school classroom: wooden benches, a green chalkboard, windows, a ceiling fan',
+    stage='a school auditorium stage: red curtains, a wooden podium, warm spotlights, rows of empty seats at the side',
+    market='a Bangladeshi bazaar: fruit and vegetable stalls under tarpaulin roofs, baskets, hanging bananas',
+    rooftop='a Dhaka rooftop: a water tank, potted plants, a clothes line, the city skyline behind')
+LIGHT_ART = dict(day='bright soft daylight', evening='warm golden evening light, orange sky', night='night, warm lamps and blue moonlight')
+def painted(plan, d, tall):
+    """Paint every place the story uses; returns {(place, time): skia image}. A place that fails falls back to the drawn one."""
+    out = {}; w, h = (896, 1088) if tall else (1344, 768); (d / 'bg').mkdir(exist_ok=True)
+    for place, tod in dict.fromkeys((x.get('place'), x.get('time', 'day')) for x in plan['scenes']):
+        if place not in PLACE_ART: continue
+        f = d / 'bg' / f'{place}-{tod}.png'
+        try:
+            S.say(f'পটভূমি আঁকা হচ্ছে: {place}, {tod}')
+            S.picture(f'Empty background plate for a 2D animated film, no people, no animals, no text. {PLACE_ART[place]}. {LIGHT_ART.get(tod, "")}. '
+                      f'Eye-level wide shot, straight on; the floor or ground fills the bottom {"third" if tall else "fifth"} of the picture, open empty space in the middle.', w, h, f)
+            im = S.load(f); im = S.cv2.GaussianBlur(im, (0, 0), 1.1); im = (im.astype(np.float32) * .94 + 6).clip(0, 255).astype(np.uint8)
+            out[(place, tod)] = skia.Image.fromarray(np.dstack([im[:, :, ::-1], np.full(im.shape[:2], 255, np.uint8)]).copy(), colorType=skia.kRGBA_8888_ColorType)
+        except Exception as e: print('Background not painted:', place, tod, e)
+    return out
+
 # ---------- people ----------
 SKIN = dict(light='#f6cfa9', medium='#e0a979', tan='#c98b5e', dark='#9c6644')
 HAIR = dict(black='#1d1a22', brown='#5a3a26', grey='#b8b8bd', white='#e8e8ea')
@@ -212,122 +241,176 @@ POSE = dict(   # upper and lower arm angles (degrees) for the front and back arm
 FACE = dict(neutral=(0, 'line'), happy=(0, 'smile'), sad=(-1, 'frown'), angry=(1, 'frown'), surprised=(-.6, 'o'), scared=(-1, 'o'), thinking=(.3, 'side'),
             crying=(-1, 'frown'), love=(0, 'smile'), proud=(.2, 'smile'), nervous=(-.7, 'wave'), confused=(.4, 'side'), sleepy=(0, 'line'))
 
+def shade(c, k): return mix(c, '#1b1020', k)
+def soft(cv, x, y, w, h, a=60):
+    p = P('#000000', 0, a); p.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, h * .5)); cv.drawOval(skia.Rect(x - w, y - h, x + w, y + h), p)
+def fillpath(cv, q, col, lw=1.0, line=None):
+    cv.drawPath(q, P(col)); cv.drawPath(q, P(line or shade(col, .62), lw))
+def shadeclip(cv, q, x0, x1, y0, y1, cols):
+    cv.save(); cv.clipPath(q, skia.ClipOp.kIntersect, True); cv.drawRect(skia.Rect(x0, y0, x1, y1), grad(x0, 0, x1, 0, cols)); cv.restore()
+def arm2(cv, x, y, a1, l1, a2, l2, skin, sleeve, slen, w=5.4):
+    """An arm with a sleeve over the first slen of it; returns the hand position."""
+    kx, ky = x + math.sin(a1) * l1, y + math.cos(a1) * l1; ex, ey = kx + math.sin(a1 + a2) * l2, ky + math.cos(a1 + a2) * l2
+    q = path([(x, y), (kx, ky), (ex, ey)], False); cv.drawPath(q, P(shade(skin, .55), w + 1.6)); cv.drawPath(q, P(skin, w))
+    sx, sy = (x + math.sin(a1) * min(slen, l1), y + math.cos(a1) * min(slen, l1)) if slen <= l1 else (kx + math.sin(a1 + a2) * (slen - l1), ky + math.cos(a1 + a2) * (slen - l1))
+    q2 = path([(x, y), (sx, sy)] if slen <= l1 else [(x, y), (kx, ky), (sx, sy)], False); cv.drawPath(q2, P(shade(sleeve, .5), w + 2.6)); cv.drawPath(q2, P(sleeve, w + 1.2))
+    cv.drawPath(path([(x - .6, y + .6), (sx - .6, sy + .6)], False), P(shade(sleeve, .18), 1.6, 160))
+    cv.save(); cv.translate(ex, ey); cv.rotate(-math.degrees(a1 + a2)); cv.drawOval(skia.Rect(-2.5, -1, 2.5, 5), P(skin)); cv.drawOval(skia.Rect(-2.5, -1, 2.5, 5), P(shade(skin, .55), .8)); cv.drawLine(1.8, .5, 3.2, 2.6, P(shade(skin, .5), 1.4)); cv.restore()
+    return ex, ey
+
 def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=None, seed=0, desk=False):
-    """Draw one person with feet on (x, gy), h pixels tall. walk: a phase (radians) while walking, else None."""
-    L = who; kid = L['age'] == 'child'; old = L['age'] == 'old'
+    """Draw one person, a little realistic: about five heads tall, soft shading, real eyes. Feet on (x, gy), h pixels tall."""
+    L = who; kid = L['age'] == 'child'; old = L['age'] == 'old'; fem = L['g'] == 'f'
     cv.save(); cv.translate(x, gy); s = h / 100; cv.scale(facing * s, s)
-    breathe = math.sin(t * 2.2 + seed) * .6; bob = abs(math.sin(walk)) * -2.2 if walk is not None else 0
-    jump = -abs(math.sin(t * 6)) * 7 if pose == 'happy' and walk is None else 0; shake = math.sin(t * 40) * .7 if emo in ('angry', 'scared') else 0
-    cv.translate(shake, bob + jump + (breathe * .35 if walk is None else 0))
-    cv.drawOval(skia.Rect(-16, -2.5 - bob - jump, 16, 2.5 - bob - jump), P('#000000', 0, 45))
-    leg, torso = (30, 22) if kid else (38, 28); hip = -leg; sho = hip - torso + 2; hr = 15.5 if kid else 13.6; hy = sho - 4 - hr + 1
-    if prop == 'rickshaw': rickshaw(cv, -58, 0, t)
+    breathe = math.sin(t * 2.2 + seed) * .5; bob = abs(math.sin(walk)) * -1.8 if walk is not None else 0
+    jump = -abs(math.sin(t * 6)) * 6 if pose == 'happy' and walk is None else 0; shake = math.sin(t * 40) * .6 if emo in ('angry', 'scared') else 0
+    soft(cv, 0, 0, 15, 2.6, 70)
+    leg, torso, hr = (36, 25, 12.2) if kid else (46, 31, 10.4)
     seat = leg * .55
+    if prop == 'rickshaw': rickshaw(cv, -58, 0, t)
     if pose == 'sit':
         if desk:
             rrect(cv, 14, -seat - 14, 40, 3.5, 1.2, P('#a87a4f')); cv.drawRect(skia.Rect(48, -seat - 11, 51, 0), P('#7a5230'))
             rrect(cv, 22, -seat - 34, 26, 18, 2, P('#2f3640')); rrect(cv, 24, -seat - 32, 22, 14, 1, P('#74b9ff' if (t * 1.5) % 4 > .4 else '#81ecec')); cv.drawRect(skia.Rect(33, -seat - 16, 36, -seat - 14), P('#2f3640'))
             [cv.drawLine(26, -seat - 29 + k * 3, 26 + 8 + 10 * noise(k, int(t * 2)), -seat - 29 + k * 3, P('#ffffff', .8, 200)) for k in range(4)]
-        rrect(cv, -13, -seat, 24, 3.5, 1.2, P('#8c5a39')); cv.drawRect(skia.Rect(-12, -seat, -9.5, 0), P('#5e3a24')); cv.drawRect(skia.Rect(7.5, -seat, 10, 0), P('#5e3a24')); rrect(cv, -14, -seat - 24, 3.5, 25, 1.2, P('#8c5a39'))
+        rrect(cv, -13, -seat, 24, 3.5, 1.2, P('#8c5a39')); cv.drawRect(skia.Rect(-12, -seat, -9.5, 0), P('#5e3a24')); cv.drawRect(skia.Rect(7.5, -seat, 10, 0), P('#5e3a24')); rrect(cv, -14, -seat - 26, 3.5, 27, 1.2, P('#8c5a39'))
         cv.translate(0, leg - seat)
-    if pose == 'sleep': hy += 2
-    slump = 3 if emo in ('sad', 'crying') or pose == 'sad' else 0
-    long = L['outfit'] in ('kameez', 'panjabi', 'saree', 'dress'); skin = L['skin']; pants = '#f4f1e8' if L['outfit'] == 'kameez' else L['bottom']
+    cv.translate(shake, bob + jump + (breathe * .3 if walk is None else 0))
+    hip = -leg; sho = hip - torso; hy = sho - 3.2 - hr * 1.02
+    slump = 2.5 if emo in ('sad', 'crying') or pose == 'sad' else 0
+    if old: sho += 1.5; hy += 2
+    skin = L['skin']; top = L['top']; o = L['outfit']
+    pants = '#f4f1e8' if o == 'kameez' else L['bottom']
+    long = o in ('kameez', 'panjabi', 'dress'); shoe = '#3a2f2f' if not kid else ('#e84393' if fem else '#2d6cdf')
+    sw = 9.6 if fem else 11.2; ww = 7.2 if fem else 8.6; hw = 9.4 if fem else 8.8
     # legs
+    def foot(e):
+        q = skia.Path(); q.moveTo(e[0] - 3, e[1] - 2.2); q.cubicTo(e[0] + 4, e[1] - 3.4, e[0] + 8, e[1] - 1.5, e[0] + 7.5, e[1] + .6); q.lineTo(e[0] - 3, e[1] + .6); q.close(); fillpath(cv, q, shoe, .8)
+        cv.drawLine(e[0] - 3, e[1] + .4, e[0] + 7.5, e[1] + .4, P('#d9d2c5', .8))
+    legcol = skin if o == 'lungi' else pants
     if pose == 'sit':
-        for dx in (-2, 2):
-            k, e = limb(cv, dx, hip, math.radians(90), leg * .5, math.radians(-90), seat, skin if L['outfit'] == 'lungi' else pants, 7.5)
-            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else ('#e84393' if L['g'] == 'f' else '#2d6cdf')))
+        for dx in (-2, 2): k, e = limb(cv, dx, hip, math.radians(90), leg * .5, math.radians(-90), seat, legcol, 6.6, out=shade(legcol, .55)); foot(e)
+    elif o != 'saree':
+        for side, dx in ((1, 3), (-1, -3)):
+            if walk is not None: a = math.sin(walk + (0 if side > 0 else math.pi)) * (.55 if pose == 'run' else .36); b = max(0, -math.sin(walk + (0 if side > 0 else math.pi))) * .9
+            else: a, b = (.05 * side, 0)
+            k, e = limb(cv, dx, hip, a, leg * .52, -b, leg * .48, legcol if side > 0 else shade(legcol, .12), 6.6, out=shade(legcol, .55)); foot(e)
     else:
-        for side, dx in ((1, 3.5), (-1, -3.5)):
-            if walk is not None: a = math.sin(walk + (0 if side > 0 else math.pi)) * (.55 if pose == 'run' else .38); b = max(0, -math.sin(walk + (0 if side > 0 else math.pi))) * .9
-            else: a, b = (.06 * side, 0)
-            if L['outfit'] == 'lungi': col = L['bottom']
-            else: col = pants
-            k, e = limb(cv, dx, hip, a, leg * .52, -b, leg * .5, skin if L['outfit'] == 'lungi' else col, 7.5)
-            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else ('#e84393' if L['g'] == 'f' else '#2d6cdf')))
+        for dx in (-3, 3): foot((dx, 0))
     # back arm
     pa = POSE.get(pose, POSE['idle']); wig = math.sin(t * 3 + seed) * 6
     if walk is not None: fa, ba = ((math.degrees(-math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[0][1]), (math.degrees(math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[1][1]))
     else: fa, ba = pa
-    sleeve = L['top'] if L['outfit'] not in ('tshirt',) else L['top']
+    slen = 7 if o in ('tshirt',) or (o == 'school' and not fem) else 12 if o in ('saree',) else 27
     def arm(a, sx, front):
         u, f = a; f2 = f + (wig if pose in ('talk', 'wave') and front else 0)
-        k, e = limb(cv, sx, sho + 2, math.radians(u), 12, math.radians(f2), 11.5, skin, 6)
-        limb(cv, sx, sho + 2, math.radians(u), 7 if L['outfit'] in ('tshirt',) else 12, 0, 0.01, sleeve, 6.6, out=INK)
-        cv.drawCircle(e[0], e[1], 3.2, P(skin)); cv.drawCircle(e[0], e[1], 3.2, P(INK, 1.2)); return e
-    arm(ba, -6, False)
+        return arm2(cv, sx, sho + 2.4, math.radians(u), 14.5, math.radians(f2), 13.5, skin if front else shade(skin, .1), top if front else shade(top, .12), slen)
+    arm(ba, -5, False)
     # body
-    if L['outfit'] == 'saree':
-        q = path([(-10, sho), (10, sho), (11, hip + 2), (13, -2), (-13, -2), (-11, hip + 2)]); ink(cv, q, L['top'])
-        cv.drawRect(skia.Rect(-12.6, -6, 12.6, -2.5), P(mix(L['top'], '#fdcb6e', .6))); cv.drawPath(path([(-10, sho + 1), (9, hip - 2), (12, -6)], False), P(mix(L['top'], '#ffffff', .35), 5))
+    q = skia.Path(); q.moveTo(-sw, sho + 1.5); q.cubicTo(-sw + 1, sho - 1, sw - 1, sho - 1, sw, sho + 1.5)
+    if o == 'saree':
+        q.cubicTo(sw + 1, sho + 10, ww + .5, hip - 8, hw + 2, hip + 2); q.lineTo(hw + 4, -1.5); q.lineTo(-hw - 4, -1.5); q.lineTo(-hw - 2, hip + 2); q.cubicTo(-ww - .5, hip - 8, -sw - 1, sho + 10, -sw, sho + 1.5)
     elif long:
-        q = path([(-10, sho), (10, sho), (11.5, hip + 2), (14, hip + leg * .55), (-14, hip + leg * .55), (-11.5, hip + 2)]); ink(cv, q, L['top'])
-        if L['outfit'] in ('kameez', 'saree', 'dress'): cv.drawPath(path([(-10, sho + 1), (8, hip + 6)], False), P(mix(L['top'], '#ffffff', .45), 5))
+        q.cubicTo(sw + 1, sho + 10, ww + .5, hip - 8, hw + 1, hip + 2); q.lineTo(hw + 3.5, hip + leg * .55); q.lineTo(-hw - 3.5, hip + leg * .55); q.lineTo(-hw - 1, hip + 2); q.cubicTo(-ww - .5, hip - 8, -sw - 1, sho + 10, -sw, sho + 1.5)
     else:
-        q = path([(-10, sho), (10, sho), (9, hip + 3), (-9, hip + 3)]); ink(cv, q, L['top'])
-        if L['outfit'] == 'suit': cv.drawPath(path([(-2, sho), (2, sho), (1.2, hip - 4), (0, hip - 2), (-1.2, hip - 4)]), P('#c0392b')); cv.drawPath(path([(-10, sho), (-2, sho), (-4, hip + 3), (-9, hip + 3)]), P(mix(L['top'], '#000000', .2)))
-        if L['outfit'] == 'lungi': ink(cv, path([(-10, hip + 2), (10, hip + 2), (11, hip + leg * .9), (-11, hip + leg * .9)]), L['bottom']); [cv.drawLine(-10, hip + 8 + i * 7, 10, hip + 8 + i * 7, P('#ffffff', 1.2, 150)) for i in range(4)]
-        elif L['outfit'] == 'school': cv.drawPath(path([(-1.5, sho), (1.5, sho), (1, hip - 6), (-1, hip - 6)]), P('#2d3436'))
-    cv.drawRect(skia.Rect(-2.6, sho - 5, 2.6, sho + 1), P(skin))
+        q.cubicTo(sw + 1, sho + 10, ww + .5, hip - 8, hw, hip + 3); q.lineTo(-hw, hip + 3); q.cubicTo(-ww - .5, hip - 8, -sw - 1, sho + 10, -sw, sho + 1.5)
+    q.close()
+    if o == 'lungi':
+        lq = path([(-hw - .5, hip), (hw + .5, hip), (hw + 2.5, hip + leg * .88), (-hw - 2.5, hip + leg * .88)]); fillpath(cv, lq, L['bottom'])
+        cv.save(); cv.clipPath(lq, skia.ClipOp.kIntersect, True)
+        for i in range(-12, 13, 4): cv.drawLine(i, hip, i, hip + leg, P('#ffffff', .9, 110))
+        for j in range(0, 44, 5): cv.drawLine(-14, hip + j, 14, hip + j, P(shade(L['bottom'], .3), .9, 140))
+        cv.restore()
+    fillpath(cv, q, top); shadeclip(cv, q, -sw - 2, sw + 2, sho - 2, 0, [shade(top, .28), top, top, mix(top, '#ffffff', .18)])
+    if o in ('shirt', 'school'):
+        cv.drawPath(path([(-3.8, sho - .2), (0, sho + 4.6), (3.8, sho - .2)], False), P(shade(top, .5), 1)); cv.drawPath(path([(-4.5, sho - .5), (-1, sho + 4), (-5.5, sho + 3.4)]), P(mix(top, '#ffffff', .25)))
+        cv.drawPath(path([(4.5, sho - .5), (1, sho + 4), (5.5, sho + 3.4)]), P(mix(top, '#ffffff', .25))); [cv.drawCircle(.4, sho + 8 + k * 6.5, .7, P(shade(top, .4))) for k in range(4)]
+        if o == 'school' and not fem: cv.drawPath(path([(-1.3, sho + 4), (1.3, sho + 4), (1.8, hip - 8), (0, hip - 5.5), (-1.8, hip - 8)]), P('#2d3436'))
+    elif o == 'tshirt': cv.drawPath(path([(-4, sho - .2), (0, sho + 3), (4, sho - .2)], False), P(shade(top, .45), 1.2))
+    elif o == 'suit':
+        cv.drawPath(path([(-3, sho), (3, sho), (0, sho + 12)]), P('#ffffff')); cv.drawPath(path([(-1.3, sho + 1.5), (1.3, sho + 1.5), (1.9, hip - 6), (0, hip - 3.5), (-1.9, hip - 6)]), P('#c0392b'))
+        cv.drawPath(path([(-3.5, sho), (-1, sho + 13), (-6, sho + 6)]), P(shade(top, .25))); cv.drawPath(path([(3.5, sho), (1, sho + 13), (6, sho + 6)]), P(shade(top, .25)))
+    elif o == 'panjabi': cv.drawLine(.5, sho + 1, .5, sho + 13, P(shade(top, .35), 1)); [cv.drawCircle(.5, sho + 3 + k * 4, .6, P('#d4af37')) for k in range(3)]
+    elif o == 'kameez': cv.drawPath(path([(-sw + 1, sho + 2), (sw - 2, hip - 2), (sw, hip + 4)], False), P(mix(top, '#ffffff', .4), 4.5, 200))
+    elif o == 'saree':
+        cv.drawRect(skia.Rect(-hw - 4, -6, hw + 4, -2), P(mix(top, '#fdcb6e', .55))); cv.drawPath(path([(-sw + .5, sho + 1), (sw - 1, hip - 4), (hw + 3, -6)], False), P(mix(top, '#ffffff', .3), 6, 220))
+        cv.drawPath(path([(-sw + .5, sho + 1), (sw - 1, hip - 4)], False), P(mix(top, '#fdcb6e', .6), 1.4))
+    cv.drawRect(skia.Rect(-2.4, sho - 4.5, 2.4, sho + 1), P(skin)); cv.drawRect(skia.Rect(-2.4, sho - 1.8, 2.4, sho + .6), P(shade(skin, .22)))
     # head
-    cv.save(); cv.translate(0, hy + slump); cv.rotate(-6 if slump else 0)
-    hc = L['hairc']; hs = L['hair']
-    if hs in ('long', 'ponytail') : cv.drawPath(path([(-hr - 1, -2), (hr * .2, -hr), (hr + 1, 0), (hr + 3, hr + 9), (-hr - 3, hr + 9)]), P(hc))
-    if hs == 'hijab': cv.drawCircle(0, 0, hr + 3.2, P(L['top'])); cv.drawPath(path([(-hr - 3, 0), (hr + 3, 0), (hr + 6, hr + 12), (-hr - 6, hr + 12)]), P(L['top']))
-    cv.drawCircle(-hr * .9, 1, 3, P(skin)); cv.drawCircle(0, 0, hr, P(skin)); cv.drawCircle(0, 0, hr, P(INK, 1.5))
-    if hs == 'short' or hs == 'side': cv.drawPath(path([(-hr - .6, 1), (-hr * .8, -hr * .75), (-hr * .1, -hr - 1.6), (hr * .7, -hr * .9), (hr + .4, -hr * .2), (hr * .55, -hr * .5), (-hr * .1, -hr * .55), (-hr * .55, -hr * .2)]), P(hc))
+    cv.save(); cv.translate(0, hy + slump); cv.rotate(-7 if slump else (-3 if old else 0))
+    hc = L['hairc']; hs = L['hair']; hl = mix(hc, '#ffffff', .35)
+    if hs in ('long', 'ponytail'):
+        q = skia.Path(); q.moveTo(-hr - 1.2, -1); q.cubicTo(-hr - 3, hr * 1.2, -hr, hr * 1.9, -hr * .2, hr * 1.95); q.lineTo(hr * .5, hr * .6); q.lineTo(hr * .2, -hr * .8); q.close(); fillpath(cv, q, shade(hc, .1), .8)
+    if hs == 'hijab':
+        q = skia.Path(); q.addCircle(0, -.5, hr + 2.6); cv.drawPath(q, P(top)); q2 = path([(-hr - 2.6, 0), (hr + 2.6, 0), (hr + 5, hr + 9), (-hr - 5, hr + 9)]); fillpath(cv, q2, top, .9)
+    head = skia.Path(); head.moveTo(-hr, -1); head.cubicTo(-hr, -hr * 1.35, hr, -hr * 1.35, hr, -1); head.cubicTo(hr, hr * .55, hr * .45, hr * 1.08, 1.5, hr * 1.1); head.cubicTo(-hr * .5, hr * 1.08, -hr, hr * .55, -hr, -1); head.close()
+    cv.drawOval(skia.Rect(-hr * .92, -2.6, -hr * .58, 3.4), P(skin)); cv.drawOval(skia.Rect(-hr * .92, -2.6, -hr * .58, 3.4), P(shade(skin, .5), .7))
+    fillpath(cv, head, skin, .9); shadeclip(cv, head, -hr, hr, -hr * 1.4, hr * 1.2, [shade(skin, .2), skin, skin, mix(skin, '#ffffff', .12)])
+    cv.save(); cv.clipPath(head, skia.ClipOp.kIntersect, True); cv.drawRect(skia.Rect(-hr, hr * .45, hr, hr * 1.2), P(shade(skin, .08), 0, 120)); cv.restore()
+    def hairpath(pts):
+        q = path(pts); fillpath(cv, q, hc, .8, shade(hc, .5)); return q
+    if hs in ('short', 'side'):
+        q = hairpath([(-hr - .8, 2), (-hr * .95, -hr * .9), (-hr * .3, -hr * 1.3), (hr * .5, -hr * 1.22), (hr + .6, -hr * .45), (hr * .9, -hr * .62), (hr * .2, -hr * .72), (-hr * .3, -hr * .5) if hs == 'short' else (-hr * .1, -hr * .9), (-hr * .62, -hr * .12)])
+        cv.drawPath(path([(-hr * .4, -hr * 1.05), (hr * .3, -hr * 1.08)], False), P(hl, 1.1, 170))
     elif hs == 'spiky':
-        pts = [(-hr - .5, 1)] + [(-hr + i * hr / 3.5, -hr - (5 if i % 2 else -1)) for i in range(8)] + [(hr + .5, -hr * .1), (hr * .4, -hr * .5), (-hr * .5, -hr * .3)]; cv.drawPath(path(pts), P(hc))
+        pts = [(-hr - .6, 2)] + [(-hr + i * hr / 3.6, -hr * 1.1 - (4.5 if i % 2 else 0)) for i in range(8)] + [(hr + .6, -hr * .4), (hr * .3, -hr * .7), (-hr * .5, -hr * .4)]; hairpath(pts)
     elif hs == 'curly':
-        for i in range(9): cv.drawCircle(-hr + i * hr / 4, -hr * .75 - 2 * math.sin(i), 4.2, P(hc))
+        for i in range(10): cv.drawCircle(-hr + i * hr / 4.5, -hr * .95 - 1.6 * math.sin(i * 1.7), 3.6, P(hc)); cv.drawCircle(-hr + i * hr / 4.5 - .6, -hr * .95 - 1.6 * math.sin(i * 1.7) - .8, 1.2, P(hl, 0, 150))
+        cv.drawCircle(-hr * .9, -hr * .3, 3.4, P(hc))
     elif hs in ('long', 'ponytail', 'bun'):
-        cv.drawPath(path([(-hr - 1, 4), (-hr * .7, -hr * .85), (0, -hr - 1.8), (hr * .8, -hr * .8), (hr + 1, 3), (hr * .5, -hr * .45), (-hr * .3, -hr * .6), (-hr * .75, -hr * .1)]), P(hc))
-        if hs == 'bun': cv.drawCircle(-hr * .5, -hr - 3, 5.5, P(hc))
-        if hs == 'ponytail': cv.drawPath(path([(-hr, -3), (-hr - 9, 6 + math.sin(t * 3) * 2), (-hr - 5, 12), (-hr + 2, 2)]), P(hc))
-    elif hs == 'bald': [cv.drawCircle(-hr * .86 + dx, -3 + dy, 3.4, P(hc)) for dx, dy in ((0, 0), (1.5, -3.5), (1, 3))]
-    elif hs == 'hijab': cv.drawPath(path([(-hr - 3.2, 3), (-hr * .85, -hr - 2), (hr * .9, -hr - 2.5), (hr + 3.4, 2), (hr * .85, -hr * .55), (-hr * .7, -hr * .55)]), P(L['top']))
-    if old: [cv.drawLine(1, -5 + i * 2.2, 7, -6 + i * 2.2, P('#a0705a', .6, 150)) for i in range(2)]
+        hairpath([(-hr - 1, 4), (-hr * .95, -hr * .95), (0, -hr * 1.35), (hr * .9, -hr * .95), (hr + 1, 1), (hr * .55, -hr * .55), (hr * .1, -hr * .75), (-hr * .15, -hr * .45), (-hr * .75, -hr * .05)])
+        cv.drawPath(path([(-hr * .5, -hr * 1.08), (hr * .35, -hr * 1.1)], False), P(hl, 1, 170))
+        if hs == 'bun': cv.drawCircle(-hr * .55, -hr * 1.25, 4.6, P(hc)); cv.drawCircle(-hr * .55, -hr * 1.25, 4.6, P(shade(hc, .5), .8))
+        if hs == 'ponytail': fillpath(cv, path([(-hr * .9, -hr * .5), (-hr - 8, 5 + math.sin(t * 3) * 1.5), (-hr - 4, 12), (-hr + 1.5, 0)]), hc, .8)
+    elif hs == 'bald': [cv.drawCircle(-hr * .82 + dx, -2 + dy, 2.8, P(hc)) for dx, dy in ((0, 0), (1.4, -3), (1, 2.6))]
+    elif hs == 'hijab': fillpath(cv, path([(-hr - 2.6, 4), (-hr * .95, -hr * 1.25), (hr * .95, -hr * 1.3), (hr + 2.8, 3), (hr * .85, -hr * .62), (-hr * .7, -hr * .62)]), top, .9)
     # face, turned a little towards where the person looks
-    fx = 3.2; br, mouth = FACE.get(emo, FACE['neutral'])
+    fx = 2.6; br, mouth = FACE.get(emo, FACE['neutral'])
     blink = (t + seed * 1.7) % 3.6 < .12 or pose == 'sleep' or emo == 'sleepy'
-    for ex in (fx - 4.6, fx + 4.2):
-        if blink: cv.drawLine(ex - 2.2, 0, ex + 2.2, 0, P(INK, 1.3))
-        elif emo in ('happy', 'love', 'proud') and pose in ('happy',): cv.drawPath(path([(ex - 2.3, .8), (ex, -1.6), (ex + 2.3, .8)], False), P(INK, 1.4))
+    for ex, near in ((fx - 3.9, 0), (fx + 3.6, 1)):
+        ey = -.4; ew = 2.3 if near else 2.0
+        if blink: cv.drawPath(path([(ex - ew, ey), (ex, ey + .7), (ex + ew, ey)], False), P('#2b1d16', 1))
+        elif emo in ('happy', 'love', 'proud') and pose == 'happy': cv.drawPath(path([(ex - ew, ey + .6), (ex, ey - 1.2), (ex + ew, ey + .6)], False), P('#2b1d16', 1.1))
         else:
-            big = (1.45 if emo in ('surprised', 'scared') else 1.18)
-            cv.drawOval(skia.Rect(ex - 2.4 * big, -3 * big, ex + 2.4 * big, 3 * big), P('#ffffff')); cv.drawOval(skia.Rect(ex - 2.4 * big, -3 * big, ex + 2.4 * big, 3 * big), P(INK, .9))
-            look_x = .8 if emo != 'thinking' else 1.2; look_y = 1 if emo in ('sad', 'crying') else -1.2 if emo == 'thinking' else 0
-            cv.drawCircle(ex + look_x, look_y + .3, 1.55, P('#2b1d16')); cv.drawCircle(ex + look_x + .6, look_y - .4, .5, P('#ffffff'))
-        cv.drawLine(ex - 2.6, -5 - br * 1.2 * (1 if ex > fx else -1) * .5 - (1.5 if emo in ('surprised', 'scared') else 0), ex + 2.6, -5 + br * 1.2 * (1 if ex > fx else -1) * .5 - (1.5 if emo in ('surprised', 'scared') else 0), P(hc if hs not in ('bald',) else '#7a6a60', 1.4))
+            big = 1.3 if emo in ('surprised', 'scared') else 1; eh = 1.75 * big
+            cv.drawOval(skia.Rect(ex - ew, ey - eh, ex + ew, ey + eh), P('#ffffff'))
+            lx = .6 if emo != 'thinking' else 1; ly = .5 if emo in ('sad', 'crying') else -.7 if emo == 'thinking' else 0
+            cv.save(); cv.clipRect(skia.Rect(ex - ew, ey - eh, ex + ew, ey + eh)); cv.drawCircle(ex + lx, ey + ly, 1.35, P('#5b3a1e')); cv.drawCircle(ex + lx, ey + ly, .75, P('#140c08')); cv.restore()
+            cv.drawCircle(ex + lx + .45, ey + ly - .5, .38, P('#ffffff'))
+            cv.drawPath(path([(ex - ew - .2, ey - .2), (ex - ew * .3, ey - eh - .2), (ex + ew * .6, ey - eh - .1), (ex + ew + .3, ey - .4)], False), P('#2b1d16', 1.05))
+            if fem: cv.drawLine(ex + ew + .1, ey - .7, ex + ew + 1.3, ey - 1.6, P('#2b1d16', .7))
+        tilt = br * (1 if near else -1) * .5; up = 1.4 if emo in ('surprised', 'scared') else 0
+        cv.drawPath(path([(ex - 2.2, -3.6 + tilt - up), (ex, -4.3 - up), (ex + 2.2, -3.6 - tilt - up)], False), P(hc if hs not in ('bald',) else '#8a7a70', 1.3 if not fem else .9))
     if L['glasses']:
-        for ex in (fx - 4.6, fx + 4.2): cv.drawCircle(ex, 0, 3.6, P(INK, .9))
-        cv.drawLine(fx - 1, 0, fx, 0, P(INK, .9))
-    cv.drawPath(path([(fx + 1, 2), (fx + 2.2, 4.6), (fx + .6, 5)], False), P(mix(skin, '#000000', .3), .9))
-    my = 8.2; mx = fx; bc = L['hairc'] if not old else '#e6e6ea'
+        for ex in (fx - 3.9, fx + 3.6): cv.drawRoundRect(skia.Rect(ex - 2.8, -2.6, ex + 2.8, 2), 1.2, 1.2, P('#3d3d3d', .75))
+        cv.drawLine(fx - 1.1, -.6, fx + 1, -.6, P('#3d3d3d', .7))
+    cv.drawPath(path([(fx + .4, .6), (fx + 1.7, 3.6), (fx + .2, 4.1)], False), P(shade(skin, .4), .8)); cv.drawCircle(fx + .4, 4.2, .9, P(shade(skin, .15), 0, 120))
+    my = 6.6; mx = fx + .2; bc = L['hairc'] if not old else '#e6e6ea'
     if L['beard']:
-        q = skia.Path(); q.moveTo(-hr * .72, 3); q.cubicTo(-hr * .6, hr * .95, fx + 4, hr + 6, hr * .92, 3); q.lineTo(hr * .8, 5.5); q.cubicTo(fx + 3, my + 2, mx - 3, my + 2, -hr * .5, 5.5); q.close(); cv.drawPath(q, P(bc))
+        q = skia.Path(); q.moveTo(-hr * .78, 2); q.cubicTo(-hr * .7, hr * .9, fx + 3, hr * 1.25, hr * .95, 2); q.lineTo(hr * .8, 4.5); q.cubicTo(fx + 3, my + 2, mx - 3, my + 2, -hr * .55, 4.5); q.close(); fillpath(cv, q, bc, .7)
     if L['mustache'] or L['beard']:
-        q = skia.Path(); q.moveTo(mx - 4.6, my - .6); q.cubicTo(mx - 3, my - 3.4, mx + 3, my - 3.4, mx + 4.6, my - .6); q.cubicTo(mx + 2, my - 1.6, mx - 2, my - 1.6, mx - 4.6, my - .6); cv.drawPath(q, P(bc))
-    if talk > .08: cv.drawOval(skia.Rect(mx - 2.6, my - .8, mx + 2.6, my + .4 + talk * 4), P('#7b2a2a')); cv.drawOval(skia.Rect(mx - 2.6, my - .8, mx + 2.6, my + .4 + talk * 4), P(INK, .9))
-    elif mouth == 'smile': cv.drawPath(path([(mx - 3.4, my - 1), (mx, my + 2.2), (mx + 3.4, my - 1)], False), P(INK, 1.3))
-    elif mouth == 'frown': cv.drawPath(path([(mx - 3, my + 1.4), (mx, my - .9), (mx + 3, my + 1.4)], False), P(INK, 1.3))
-    elif mouth == 'o': cv.drawOval(skia.Rect(mx - 1.8, my - 1.6, mx + 1.8, my + 2.4), P('#7b2a2a'))
-    elif mouth == 'wave': cv.drawPath(path([(mx - 3, my), (mx - 1.5, my - 1), (mx, my), (mx + 1.5, my - 1), (mx + 3, my)], False), P(INK, 1.1))
-    elif mouth == 'side': cv.drawLine(mx - 1, my + .6, mx + 3, my - .4, P(INK, 1.3))
-    else: cv.drawLine(mx - 2.4, my, mx + 2.4, my, P(INK, 1.3))
-    if emo in ('happy', 'love', 'proud') or L['age'] == 'child': [cv.drawCircle(ex, 4.2, 2, P('#ff7675', 0, 110)) for ex in (fx - 6.5, fx + 6.8)]
+        q = skia.Path(); q.moveTo(mx - 3.8, my - .7); q.cubicTo(mx - 2.4, my - 2.8, mx + 2.4, my - 2.8, mx + 3.8, my - .7); q.cubicTo(mx + 1.6, my - 1.4, mx - 1.6, my - 1.4, mx - 3.8, my - .7); cv.drawPath(q, P(bc))
+    lip = mix(skin, '#b03a48', .35 if fem else .2)
+    if talk > .08:
+        oh = .6 + talk * 3.2; cv.drawOval(skia.Rect(mx - 2.3, my - .5, mx + 2.3, my + oh), P('#6b1f2a')); cv.drawRect(skia.Rect(mx - 1.6, my - .5, mx + 1.6, my + .3), P('#ffffff', 0, 220)); cv.drawOval(skia.Rect(mx - 2.3, my - .5, mx + 2.3, my + oh), P(lip, .8))
+    elif mouth == 'smile':
+        q = skia.Path(); q.moveTo(mx - 2.9, my - .6); q.cubicTo(mx - 1.4, my + 2.2, mx + 1.4, my + 2.2, mx + 2.9, my - .6); q.cubicTo(mx + 1, my + .1, mx - 1, my + .1, mx - 2.9, my - .6); cv.drawPath(q, P('#7a2a35')); cv.drawPath(q, P(lip, .7))
+    elif mouth == 'frown': cv.drawPath(path([(mx - 2.5, my + 1.1), (mx, my - .4), (mx + 2.5, my + 1.1)], False), P(shade(lip, .3), 1))
+    elif mouth == 'o': cv.drawOval(skia.Rect(mx - 1.5, my - 1.2, mx + 1.5, my + 2), P('#6b1f2a'))
+    elif mouth == 'wave': cv.drawPath(path([(mx - 2.6, my), (mx - 1.3, my - .7), (mx, my), (mx + 1.3, my - .7), (mx + 2.6, my)], False), P(shade(lip, .3), .9))
+    elif mouth == 'side': cv.drawLine(mx - .8, my + .5, mx + 2.6, my - .3, P(shade(lip, .3), 1))
+    else: cv.drawLine(mx - 2, my, mx + 2, my, P(shade(lip, .3), 1)); cv.drawLine(mx - 1.2, my + 1, mx + 1.2, my + 1, P(lip, .9, 160))
+    if emo in ('happy', 'love', 'proud') or kid or fem: [cv.drawCircle(ex, 3.2, 1.8, P('#ff7675', 0, 70 if not emo in ('happy', 'love') else 110)) for ex in (fx - 5.6, fx + 5.8)]
+    if old: [cv.drawLine(fx - 6.5 + k * 12.5, -.2, fx - 5 + k * 12.5, .8, P(shade(skin, .35), .5)) for k in range(2)]; cv.drawLine(-3, -6.5, 4, -6.8, P(shade(skin, .3), .5, 140))
     if emo == 'crying':
-        for k in range(2):
-            u = (t * 1.3 + k * .5) % 1; cv.drawCircle(fx - 4.6 + k * 8.8, 3 + u * 10, 1.3, P('#74b9ff', 0, int(255 * (1 - u))))
+        for k in range(2): u = (t * 1.3 + k * .5) % 1; cv.drawCircle(fx - 3.9 + k * 7.5, 2 + u * 9, 1.1, P('#74b9ff', 0, int(255 * (1 - u))))
     if emo == 'nervous': cv.drawPath(path([(hr - 1, -hr * .5), (hr + 1.5, -hr * .2), (hr + .5, -hr * .05)]), P('#74b9ff'))
     cv.restore()
-    # front arm and what it holds
-    e = arm(fa, 6, True)
+    e = arm(fa, 5, True)
     if prop or pose == 'phone':
         it = prop or 'phone'; cv.save(); cv.translate(*e); cx = cy = 0
-        if it == 'phone': rrect(cv, -2.8, -9, 5.6, 9.5, 1.2, P('#2d3436')); rrect(cv, -2.1, -8.2, 4.2, 7.4, .8, P('#74b9ff' if (t * 2) % 3 > .3 else '#a29bfe'))
-        elif it in ('letter', 'paper', 'ticket'): cv.rotate(-10); rrect(cv, -6, -8, 12, 8, .6, P('#fff7e0' if it != 'ticket' else '#ffeaa7')); rrect(cv, -6, -8, 12, 8, .6, P(INK, .7)); cv.drawLine(-4, -5, 3, -5, P('#b2bec3', .6)); cv.drawLine(-4, -3, 2, -3, P('#b2bec3', .6))
+        if it == 'phone': rrect(cv, -2.6, -8.5, 5.2, 9, 1.1, P('#2d3436')); rrect(cv, -1.9, -7.8, 3.8, 7, .7, P('#74b9ff' if (t * 2) % 3 > .3 else '#a29bfe'))
+        elif it in ('letter', 'paper', 'ticket'): cv.rotate(-10); rrect(cv, -6, -8, 12, 8, .6, P('#fff7e0' if it != 'ticket' else '#ffeaa7')); rrect(cv, -6, -8, 12, 8, .6, P(INK, .6)); cv.drawLine(-4, -5, 3, -5, P('#b2bec3', .6)); cv.drawLine(-4, -3, 2, -3, P('#b2bec3', .6))
         elif it == 'book': rrect(cv, -6, -9, 12, 9, 1, P('#d63031')); cv.drawLine(0, -9, 0, 0, P('#ffffff', .8))
         elif it == 'gift': rrect(cv, -5.5, -10, 11, 10, 1, P('#e84393')); cv.drawLine(0, -10, 0, 0, P('#fdcb6e', 1.6)); cv.drawLine(-5.5, -5, 5.5, -5, P('#fdcb6e', 1.6))
         elif it == 'money': rrect(cv, -7, -5, 14, 7, 1, P('#55a868')); cv.drawCircle(0, -1.5, 1.8, P('#2e7d32'))
@@ -378,8 +461,9 @@ def weather(cv, W, H, fx, t):
 
 # ---------- one scene ----------
 SPOT = dict(left=.28, center=.5, right=.72, far_left=.14, far_right=.86)
+TINT = dict(night=[.72, 0, 0, 0, .01, 0, .77, 0, 0, .02, 0, 0, .95, 0, .06, 0, 0, 0, 1, 0], evening=[1.02, 0, 0, 0, .03, 0, .9, 0, 0, .01, 0, 0, .78, 0, 0, 0, 0, 0, 1, 0])   # people take the light of a painted place
 OUTDOOR = ('street', 'village', 'station', 'market', 'rooftop')
-def stage_frame(cv, W, H, plan, sc, t, T, env, cast):
+def stage_frame(cv, W, H, plan, sc, t, T, env, cast, bgs=None):
     """Draw scene sc at time t of its T seconds. env: loudness of the voice (0..1) at this moment.
     The world is wider than a tall video, and the camera follows the people in it."""
     tall = H > W; Wd = W * 1.45 if tall else W; g = H * (.66 if tall else .84); hh = H * (.36 if tall else .56)
@@ -395,9 +479,14 @@ def stage_frame(cv, W, H, plan, sc, t, T, env, cast):
     hw, hh2 = W / 2 / z, H / 2 / z; cx = min(max(cx, hw), Wd - hw); cy = min(max(cy, hh2), H - hh2)
     cv.save(); cv.scale(z, z); cv.translate(-(cx - hw), -(cy - hh2))
     place, tod = sc.get('place'), sc.get('time', 'day')
-    PLACES.get(place, place_room)(cv, Wd, H, g, tod, t)
-    if place in OUTDOOR: light(cv, Wd, H, tod)
-    elif tod == 'night': cv.drawRect(skia.Rect(0, 0, Wd, H), P('#ffb46b', 0, 18))
+    pic = (bgs or {}).get((place, tod))
+    if pic is not None:
+        r = max(Wd / pic.width(), H / pic.height()); pw, ph = pic.width() * r, pic.height() * r
+        cv.drawImageRect(pic, skia.Rect((Wd - pw) / 2, H - ph, (Wd + pw) / 2, H), skia.SamplingOptions(skia.FilterMode.kLinear))
+    else:
+        PLACES.get(place, place_room)(cv, Wd, H, g, tod, t)
+        if place in OUTDOOR: light(cv, Wd, H, tod)
+        elif tod == 'night': cv.drawRect(skia.Rect(0, 0, Wd, H), P('#ffb46b', 0, 18))
     for k, p in enumerate(who):
         L = cast[p['id']]; pos = xs[k]; act = p.get('action', 'idle'); emo = p.get('emotion', 'neutral'); walk = None; xx = pos
         if act in ('walk_in', 'run_in'):
@@ -414,18 +503,21 @@ def stage_frame(cv, W, H, plan, sc, t, T, env, cast):
         talking = p.get('id') == spk and env > .06
         if talking and pose == 'idle': pose = 'talk'
         size = hh * dict(child=.72, young=1, adult=1.02, old=.95)[L['age']]
+        tint = TINT.get(tod) if pic is not None else None
+        if tint: tp = skia.Paint(); tp.setColorFilter(skia.ColorFilters.Matrix(tint)); cv.saveLayer(None, tp)
         person(cv, L, xx, g, size, 1 if face == 'right' else -1, pose, emo, t, min(1, env * 2.2) if talking else 0, walk, p.get('holds'), seed=k * 3 + 1, desk=place in ('office', 'school', 'cafe'))
+        if tint: cv.restore()
         if place in OUTDOOR and tod == 'night': cv.drawRect(skia.Rect(xx - size * .35, g - size * 1.15, xx + size * .35, g + 5), P('#0b1030', 0, 0))
         sign = SIGN.get(emo)
         if sign and t > .3: bubble(cv, xx + (size * .14 if face == 'right' else -size * .14), g - size * 1.13, size / 55, sign, t - .3)
     cv.restore()
     weather(cv, W, H, sc.get('fx', 'none'), t)
 
-def frames(plan, du, env_at, W, H, cast):
+def frames(plan, du, env_at, W, H, cast, bgs=None):
     """Every frame of the film as raw BGRA bytes; a short soft cut between scenes."""
     surf = skia.Surface(W, H); cv = surf.getCanvas(); FPS = S.FPS; start = 0.
     def shot(i, t):
-        cv.clear(C('#000000')); stage_frame(cv, W, H, plan, plan['scenes'][i], t, du[i], env_at(start + t), cast); return surf.makeImageSnapshot().toarray()
+        cv.clear(C('#000000')); stage_frame(cv, W, H, plan, plan['scenes'][i], t, du[i], env_at(start + t), cast, bgs); return surf.makeImageSnapshot().toarray()
     total = sum(max(1, round(q * FPS)) for q in du); c = 0
     for i, q in enumerate(du):
         n = max(1, round(q * FPS)); same = i and plan['scenes'][i].get('place') == plan['scenes'][i - 1].get('place')
@@ -473,13 +565,13 @@ def make(s, d):
     """story -> cartoon video.mp4 in folder d, with voice, music, captions, thumbnail and SEO text."""
     W, H = S.SIZES[s['format']]
     if s.get('minutes', 1) >= 4 or s['format'] == 'long': W, H = 1920, 1080
-    S.say('কার্টুনের দৃশ্য সাজানো হচ্ছে'); plan = stage(s); (d / 'story.json').write_text(json.dumps(s, ensure_ascii=False, indent=1), 'utf8')
+    S.say('কার্টুনের দৃশ্য সাজানো হচ্ছে'); plan = stage(s); (d / 'story.json').write_text(json.dumps(s, ensure_ascii=False, indent=1), 'utf8'); bgs = painted(plan, d, H > W)
     v = S.voice(s, d); du = S.timing(s, v); S.say('গান তৈরি হচ্ছে'); S.soundtrack(s, v, du, d); S.captions(s, du, d, W, H)
     env = envelope(v, sum(du)); rel = d.relative_to(S.HERE).as_posix()
     S.run(['-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', f'{W}x{H}', '-r', str(S.FPS), '-i', '-', '-i', str(d / 'sound.wav'), '-vf', f'ass={rel}/captions.ass:fontsdir=fonts',
-           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(d / 'video.mp4')], d, frames(plan, du, env, W, H, plan['cast']))
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(d / 'video.mp4')], d, frames(plan, du, env, W, H, plan['cast'], bgs))
     (d / 'img').mkdir(exist_ok=True); k = min(len(du) - 1, max(1, len(du) // 3)); surf = skia.Surface(1280, 720)
-    stage_frame(surf.getCanvas(), 1280, 720, plan, plan['scenes'][k], 1.2, du[k], 0, plan['cast']); surf.makeImageSnapshot().save(str(d / 'img' / 'thumb.png'), skia.kPNG)
+    stage_frame(surf.getCanvas(), 1280, 720, plan, plan['scenes'][k], 1.2, du[k], 0, plan['cast'], bgs); surf.makeImageSnapshot().save(str(d / 'img' / 'thumb.png'), skia.kPNG)
     S.say('থাম্বনেল আর SEO'); S.thumbnail(s, d); S.seo(s, d); return d
 
 TOPIC = 'a funny or heart-touching everyday Bangladeshi story that people share: a dream, a family, friends, a small win against the odds, with a twist at the end'
