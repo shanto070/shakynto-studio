@@ -411,7 +411,7 @@ def fb_settings():
 def fb_call(url, fields, body=None, headers=None):
     if body is None: return json.loads(http(url, {'Content-Type': 'application/x-www-form-urlencoded'}, urllib.parse.urlencode(fields).encode()))
     return json.loads(http(url + '?' + urllib.parse.urlencode(fields), headers or {}, body))
-def facebook(d, s, when):
+def facebook(d, s, when, now=False):
     """Send the same video to the Facebook Page: a short as a Reel, a long video as a Page video, going public at `when` where Facebook allows it."""
     c = fb_settings()
     if not (c and c.get('page') and c.get('token')): return ''
@@ -424,12 +424,15 @@ def facebook(d, s, when):
         with open(f, 'rb') as fh:
             http(r.get('upload_url') or f'https://rupload.facebook.com/video-upload/v25.0/{vid}', {'Authorization': 'OAuth ' + tok, 'offset': '0', 'file_size': str(size), 'Content-Type': 'application/octet-stream'}, fh.read())
         base = dict(access_token=tok, video_id=vid, upload_phase='finish', description=text, title=y['title'])
-        try: fb_call(FB + f'{page}/video_reels', dict(base, video_state='SCHEDULED', scheduled_publish_time=at))
+        try:
+            if now: raise RuntimeError('asked to post now')
+            fb_call(FB + f'{page}/video_reels', dict(base, video_state='SCHEDULED', scheduled_publish_time=at))
         except RuntimeError as e:
-            print('Facebook would not schedule the Reel, so it goes public now:', e); fb_call(FB + f'{page}/video_reels', dict(base, video_state='PUBLISHED'))
+            if not now: print('Facebook would not schedule the Reel, so it goes public now:', e)
+            fb_call(FB + f'{page}/video_reels', dict(base, video_state='PUBLISHED'))
     else:
         b = uuid.uuid4().hex; parts = []
-        for k, v in dict(access_token=tok, title=y['title'], description=text, published='false', scheduled_publish_time=at).items():
+        for k, v in (dict(access_token=tok, title=y['title'], description=text) if now else dict(access_token=tok, title=y['title'], description=text, published='false', scheduled_publish_time=at)).items():
             parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode() + f.read_bytes() + b'\r\n')
         vid = json.loads(http(f'https://graph-video.facebook.com/v25.0/{page}/videos', {'Content-Type': f'multipart/form-data; boundary={b}'}, b''.join(parts) + f'--{b}--\r\n'.encode()))['id']
@@ -496,7 +499,24 @@ def fb_check():
         t = json.loads(http(FB + 'debug_token?' + urllib.parse.urlencode(dict(input_token=c['token'], access_token=c['token'])), {}, None))['data']
         print('Key type:', t.get('type'), '| valid:', t.get('is_valid'), '| expires:', 'never' if not t.get('expires_at') else datetime.datetime.fromtimestamp(t['expires_at'], datetime.timezone.utc).date(), '| may post:', 'pages_manage_posts' in t.get('scopes', []))
     except RuntimeError as e: print('Could not read the key details:', e)
-if __name__ == '__main__' and '--fb-check' in sys.argv:
+FB_TOPIC = 'a heart-touching everyday Bangladeshi family story with a surprise at the end, about a quiet sacrifice by a father, mother or sibling'
+FB_NOTE = 'Made for Facebook Reels: the very first sentence must stop people from scrolling; the last line should make people want to share it and write in the comments.'
+def facebook_now():
+    """Make one short for the Facebook Page only and post it at once."""
+    c = settings()
+    if not (c['gemini_key'] and c['cf_token']): sys.exit('The secret SHAKYNTO_SETTINGS is missing.')
+    for _ in range(3):
+        st = write_story(os.environ.get('TOPIC') or FB_TOPIC, FB_NOTE, 'short', 1)
+        if safe(st): break
+    else: raise RuntimeError('No story passed the check.')
+    d = make(st); now = datetime.datetime.now(datetime.timezone.utc)
+    fb = facebook(d, st, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
+    if not fb: sys.exit('FB_PAGE_ID or FB_PAGE_TOKEN is missing, nothing was posted.')
+    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
+    LOG.write_text(json.dumps(log + [dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' facebook', title=st['title'], video='', fb=fb)], ensure_ascii=False, indent=1), 'utf8')
+if __name__ == '__main__' and '--facebook-now' in sys.argv:
+    OUT.mkdir(exist_ok=True); facebook_now()
+elif __name__ == '__main__' and '--fb-check' in sys.argv:
     fb_check()
 elif __name__ == '__main__' and '--daily' in sys.argv:
     OUT.mkdir(exist_ok=True); m = os.environ.get('MINUTES'); cloud_day(float(m) if m else None)
