@@ -384,7 +384,8 @@ def upload(d, s, public_at):
         try: http(f'https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}', {'Authorization': 'Bearer ' + tok, 'Content-Type': 'image/jpeg'}, (d / 'thumbnail.jpg').read_bytes())
         except RuntimeError as e: print('Thumbnail not set:', e)
     say(f'YouTube-এ গেছে: https://youtu.be/{vid}, প্রকাশ হবে {public_at}'); return vid
-TIMES = [19]          # hours in Dhaka at which a short goes public; [13, 20] makes two a day
+TIMES = [12, 16, 20]  # hours in Dhaka at which the day's shorts go public, one short for each
+LONG = (5, 21)        # one long video a day: (minutes, hour in Dhaka it goes public); None turns it off
 def cloud_day(minutes=None):
     """One day's work in the cloud: write, check, make, send, remember."""
     c = settings()
@@ -392,6 +393,7 @@ def cloud_day(minutes=None):
     now = datetime.datetime.now(datetime.timezone.utc); dhaka = now + datetime.timedelta(hours=6); log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
     if minutes is None:
         while sum(x['day'] == dhaka.date().isoformat() for x in log) < len(TIMES): log.append(one(1, TIMES[sum(x['day'] == dhaka.date().isoformat() for x in log)], now, dhaka, log))
+        if LONG and not any(x['day'] == dhaka.date().isoformat() + ' long' for x in log): log.append(one(LONG[0], LONG[1], now, dhaka, log, ' long'))
         return print('Today is done.')
     one(minutes, TIMES[-1], now, dhaka, log, ' extra')
 def one(minutes, hour, now, dhaka, log, mark=''):
