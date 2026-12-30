@@ -9,6 +9,10 @@ on:
       minutes:
         description: "Length for an extra video, such as 5. Empty: today's shorts and long video."
         default: ""
+      check_facebook:
+        description: "Only check the Facebook Page key, make nothing"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: daily
@@ -21,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
-      - run: python studio.py --daily
+      - run: python studio.py ${{ inputs.check_facebook && '--fb-check' || '--daily' }}
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}       # the Facebook Page to post to; empty means YouTube only
