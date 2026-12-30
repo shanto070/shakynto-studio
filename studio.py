@@ -514,7 +514,25 @@ def facebook_now():
     if not fb: sys.exit('FB_PAGE_ID or FB_PAGE_TOKEN is missing, nothing was posted.')
     log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
     LOG.write_text(json.dumps(log + [dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' facebook', title=st['title'], video='', fb=fb)], ensure_ascii=False, indent=1), 'utf8')
-if __name__ == '__main__' and '--facebook-now' in sys.argv:
+COVER_ART = ('Wide anime key visual for a page banner. One single original young man, about 20, handsome, short tousled jet-black hair, warm brown eyes, '
+    'a calm confident half-smile, open dark bomber jacket over a plain white t-shirt, seen from the waist up, standing on the right side of the frame and looking at the viewer. '
+    'City rooftop at dusk, glowing purple, pink and orange sky, soft clouds, city lights far below, small floating light particles. '
+    'The left half of the picture is open sky with nothing in it. Highly detailed, artistic, beautiful rim light on his hair.')
+COVER_LIGHT = ['', ' Golden hour, warm sunset glow on his face.', ' Night just begun, neon city glow and a big moon.']
+def cover_art():
+    """Make three wide cover pictures for the Facebook Page and keep them in the repo (topic starting with 'cover:')."""
+    d = HERE / 'cover'; d.mkdir(exist_ok=True)
+    p = os.environ.get('TOPIC', '')[6:].strip() or COVER_ART
+    for i, light in enumerate(COVER_LIGHT):
+        f = d / f'art{i + 1}.png'
+        if f.exists(): f.unlink()
+        for w, h in ((1680, 640), (1280, 720)):
+            try: picture(p + light, w, h, f); print('made', f.name, w, h); break
+            except Exception as e: print('size', w, h, 'did not work:', e)
+    subprocess.run(['git', 'add', '-f', 'cover'], cwd=HERE)
+if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('cover:'):
+    cover_art()
+elif __name__ == '__main__' and '--facebook-now' in sys.argv:
     OUT.mkdir(exist_ok=True); facebook_now()
 elif __name__ == '__main__' and '--fb-check' in sys.argv:
     fb_check()
