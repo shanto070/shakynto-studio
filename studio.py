@@ -142,14 +142,17 @@ def picture(prompt, w, h, path, ref=None):
 def free_picture(prompt, w, h, path):
     """Fallback when the Cloudflare daily allowance is used up: the free Pollinations image service, no key needed."""
     url = 'https://image.pollinations.ai/prompt/' + urllib.parse.quote(prompt[:1500]) + f'?width={w}&height={h}&nologo=true&model=flux&seed={JOB.setdefault("seed", uuid.uuid4().int % 99999)}'
-    for k in range(5):
+    for k in range(6):
+        wait = 47 - (time.time() - JOB.get('free_at', 0))   # the free service allows one picture every 45 seconds
+        if wait > 0: time.sleep(wait)
+        JOB['free_at'] = time.time()
         try:
             b = http(url, {'User-Agent': 'shakynto-studio'}, None)
             if b[:3] == b'\xff\xd8\xff' or b[:8] == b'\x89PNG\r\n\x1a\n': return save(path, b)
             raise RuntimeError('not a picture')
         except RuntimeError as e:
-            if k == 4: raise
-            say(f'ছবি আবার চেষ্টা হচ্ছে ({e})'[:120]); time.sleep(20 * (k + 1))
+            if k == 5: raise
+            say(f'ছবি আবার চেষ্টা হচ্ছে ({e})'[:120]); JOB['free_at'] = time.time() + 10 * k
 def pictures(s, d):
     (d / 'img').mkdir(exist_ok=True); W, H = (768, 1344) if s['format'] == 'short' else (1344, 768)
     ref = d / 'img' / 'character.png'; n = len(s['scenes'])
