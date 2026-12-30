@@ -24,6 +24,7 @@ jobs:
       - run: python studio.py --daily
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          SHAKYNTO_FB: ${{ secrets.SHAKYNTO_FB }} # Facebook Page ID and token; empty means YouTube only
           MINUTES: ${{ inputs.minutes }}
       - if: always()
         uses: actions/upload-artifact@v4
