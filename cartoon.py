@@ -592,7 +592,7 @@ Return JSON only: {{"title": Bangla title under 70 characters that is itself the
 "at": "center|top|bottom|left|right" (where the mark points), "warn": true or false}}]}}'''
 def write_explainer(topic, minutes):
     n = max(10, min(40, round(minutes * 60 / 4.2)))
-    s = S.ask_json(EXPLAIN.format(topic=topic or CURIOUS, old=S.titles(), n=f'{n - 2} to {n + 2}'), 1.0)
+    s = S.ask_json(EXPLAIN.format(topic=topic or CURIOUS, old=S.titles(), n=f'{n - 2} to {n + 2}') + '\n' + S.LESSONS.setdefault('text', S.lessons()), 1.0)
     if not s.get('scenes'): raise RuntimeError('The explainer came back empty.')
     s['character'] = HOST; s['format'] = 'long' if minutes >= 3 else 'short'
     for x in s['scenes']: x['cast'] = x.get('cast') if x.get('cast') in ('main', 'none') else 'none'; x.setdefault('fx', 'none')

@@ -46,19 +46,54 @@ def gemini(path, body):
 # ---------- story ----------
 FORMS = ['a letter read aloud', 'a diary entry', 'a local legend', 'a small mystery with a twist', 'a warm comedy', 'a race against time', 'a talk between two friends', 'a quiet slice of life', 'a brave choice', 'a science fiction what-if in Dhaka']
 LOG = HERE / 'titles.json'      # every published title, so stories do not repeat
+LESSONS = {}                     # what viewers liked, read once per run
 def titles():
     done = [x['title'] for x in json.loads(LOG.read_text('utf8'))] if LOG.exists() else []
     return (done + [json.loads(p.read_text('utf8')).get('title', '') for p in sorted(OUT.glob('*/story.json'))])[-60:]
 def scenes_for(minutes): return min(75, round(minutes * 60 / (8 if minutes < 5 else 11 if minutes <= 10 else 16)))
+def performance():
+    """How every posted video is doing: Facebook views, reactions and comments, and YouTube views and likes when they can be read."""
+    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []; fb = fb_settings() or {}; out = []
+    yt_ids = [x['video'] for x in log if x.get('video')]; yt = {}
+    if yt_ids and settings().get('gemini_key'):
+        try:
+            for it in json.loads(http('https://www.googleapis.com/youtube/v3/videos?' + urllib.parse.urlencode(dict(part='statistics', id=','.join(yt_ids[-50:]), key=settings()['gemini_key'])), {}, None)).get('items', []):
+                st = it.get('statistics', {}); yt[it['id']] = (int(st.get('viewCount', 0)), int(st.get('likeCount', 0)), int(st.get('commentCount', 0)))
+        except RuntimeError as e: print('YouTube numbers could not be read:', str(e)[:150])
+    for x in log[-60:]:
+        v = l = c = 0
+        if x.get('fb') and fb.get('token'):
+            try:
+                r = json.loads(http(FB + x['fb'] + '?' + urllib.parse.urlencode(dict(fields='views,likes.summary(true).limit(0),comments.summary(true).limit(0)', access_token=fb['token'])), {}, None))
+                v += int(r.get('views') or 0); l += r.get('likes', {}).get('summary', {}).get('total_count', 0); c += r.get('comments', {}).get('summary', {}).get('total_count', 0)
+            except RuntimeError:
+                try:
+                    r = json.loads(http(FB + x['fb'] + '/video_insights?' + urllib.parse.urlencode(dict(metric='blue_reels_play_count', access_token=fb['token'])), {}, None))
+                    v += sum(int(m['values'][0]['value'] or 0) for m in r.get('data', []) if m.get('values'))
+                except (RuntimeError, KeyError, IndexError, ValueError, TypeError): pass
+        if x.get('video') in yt: a, b, k = yt[x['video']]; v += a; l += b; c += k
+        out.append(dict(title=x['title'], kind=x['day'].split(' ', 1)[-1], views=v, likes=l, comments=c, score=v + 5 * l + 10 * c))
+    return out
+def lessons():
+    """A short note for the story writer: what our viewers liked most and least so far."""
+    try: p = [x for x in performance() if x['views'] or x['likes']]
+    except Exception as e: print('Numbers could not be read:', str(e)[:150]); return ''
+    if len(p) < 3: return ''
+    p.sort(key=lambda x: -x['score']); top, low = p[:4], p[-3:]
+    say('সবচেয়ে বেশি দেখা: ' + ' | '.join(f"{x['title']} ({x['views']} ভিউ)" for x in top))
+    return ('What our viewers liked most so far (title, views, likes, comments): ' + '; '.join(f"{x['title']} ({x['views']}, {x['likes']}, {x['comments']})" for x in top) +
+            '. Least watched: ' + '; '.join(f"{x['title']} ({x['views']})" for x in low) +
+            '. Make this new video closer in subject, feeling and opening to the most watched ones and unlike the least watched, without copying any of them.')
 def write_story(topic, note, fmt, minutes=1):
     if fmt == 'long' and minutes >= 4: return write_long(topic, note, minutes)
-    old = titles(); n = '7 to 9' if fmt == 'short' else '22 to 28'
+    old = titles(); n = '7 to 9' if fmt == 'short' else '22 to 28'; LESSONS.setdefault('text', lessons())
     p = f'''You write original anime style stories in natural spoken Bangla for the YouTube channel Shakynto.
 Topic: {topic or "choose a fresh one from everyday life, folklore, friendship, courage or curiosity"}.
 The creator's own idea, which must shape the story: {note or "none given"}.
 Form this time: {random.choice(FORMS)}. Do not reuse these earlier titles or their plots: {old}.
+{LESSONS.get('text', '')}
 Rules: every character is new. Never use or imitate an existing anime, film, game, celebrity, brand or studio. No gore, no romance with minors.
-The first line must make people want to know more; the ending must pay it off. {n} scenes, one or two short sentences each.
+The first line is heard in the first two seconds and decides whether people scroll away: make it a surprising fact, a sharp question or a moment of trouble, never a slow introduction. The ending must pay it off and make people want to comment or share. {n} scenes, one or two short sentences each.
 Return JSON only: {{"title": Bangla title under 70 characters, honest to the story, "thumb_text": 2 to 4 Bangla words,
 "thumb_art": English picture description, "description": 3 to 5 Bangla sentences about this very story, "tags": 12 to 18 tags in Bangla and English,
 "mood": "calm|happy|sad|tense|mystery", "character": English description of the main character's face, hair, clothes and colours,
@@ -82,6 +117,8 @@ def write_long(topic, note, minutes):
     plan = ask_json(f'''You plan original anime style stories in Bangla for the YouTube channel Shakynto. The film lasts {minutes} minutes.
 Topic: {topic or "choose a fresh one from everyday life, folklore, friendship, courage or curiosity"}. The creator's own idea, which must shape the story: {note or "none given"}.
 Form: {random.choice(FORMS)}. Do not reuse these earlier titles or their plots: {titles()}.
+{LESSONS.setdefault('text', lessons())}
+The first sentence is heard in the first two seconds: make it a surprising fact, a sharp question or a moment of trouble, never a slow introduction.
 Rules: every character is new. Never use or imitate an existing anime, film, game, celebrity, brand or studio. No gore, no romance with minors, no real people, no party politics, no religious dispute.
 Give one person a clear wish, something that stands in the way, a cost, a turn nobody expects that was prepared earlier, and an ending that follows from it.
 Return JSON only: {{"title": Bangla title under 70 characters, "thumb_text": 2 to 4 Bangla words, "thumb_art": English picture description, "description": 3 to 5 Bangla sentences without the ending, "tags": 12 to 18 tags in Bangla and English,
