@@ -679,6 +679,10 @@ def preview(d):
 def cartoon_now():
     """Write, make and post one cartoon video now: Facebook at once, YouTube public in about 15 minutes.
     A story idea starting with 'draft:' only makes the video and puts a small copy in the preview folder."""
+    if os.environ.get('DAILY_MAX'):           # scheduled runs: stop once today's number of videos of this kind is out
+        day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)).date().isoformat(); kind = 'explainer' if os.environ.get('KIND', '').lower().startswith('3d') else 'cartoon'
+        done = sum(1 for x in (json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []) if x.get('day') == f'{day} {kind}' and (x.get('fb') or x.get('video')))
+        if done >= int(os.environ['DAILY_MAX']): return print(f'Today already has {done} {kind} videos.')
     minutes = float(os.environ.get('MINUTES') or 1); fmt = 'long' if minutes >= 3 else 'short'; topic = os.environ.get('TOPIC', '').strip(); draft = topic.lower().startswith('draft:')
     if draft: topic = topic[6:].strip()
     three_d = os.environ.get('KIND', '').lower().startswith('3d')
