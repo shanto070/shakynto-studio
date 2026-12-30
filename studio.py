@@ -106,9 +106,15 @@ def safe(s):
     if r.get('publish') != 'yes': say('প্রকাশ করা হবে না: ' + str(r.get('why')))
     return r.get('publish') == 'yes'
 def ask_json(p, heat):
-    r = gemini(f'models/{settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': p}]}], 'generationConfig': {'responseMimeType': 'application/json', 'temperature': heat, 'thinkingConfig': {'thinkingLevel': 'low'}}})
-    t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts'])
-    return json.loads(t[t.index('{'):t.rindex('}') + 1])
+    """Ask for JSON; a broken answer (it happens when a spare model steps in) is asked for again, up to three times."""
+    for k in range(3):
+        r = gemini(f'models/{settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': p}]}], 'generationConfig': {'responseMimeType': 'application/json', 'temperature': heat, 'thinkingConfig': {'thinkingLevel': 'low'}}})
+        try:
+            t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts'])
+            return json.loads(t[t.index('{'):t.rindex('}') + 1])
+        except (ValueError, KeyError, IndexError) as e:
+            err = e; heat = max(.6, heat - .2); say(f'উত্তরটা ঠিকমতো আসেনি, আবার চাওয়া হচ্ছে ({k + 1}/3)')
+    raise RuntimeError(f'Gemini gave a broken answer three times: {str(err)[:120]}')
 
 # ---------- pictures ----------
 STYLE = 'Original 2D anime film still, clean line art, soft cel shading, richly painted background, cinematic light, strong depth. No text, no letters, no logo, no watermark. '
