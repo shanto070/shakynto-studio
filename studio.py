@@ -400,6 +400,38 @@ def cloud_day(minutes=None):
         if LONG and not any(x['day'] == dhaka.date().isoformat() + ' long' for x in log): log.append(one(LONG[0], LONG[1], now, dhaka, log, ' long'))
         return print('Today is done.')
     one(minutes, TIMES[-1], now, dhaka, log, ' extra')
+# ---------- Facebook Page ----------
+FB = 'https://graph.facebook.com/v25.0/'
+def fb_settings():
+    """{"page": Page ID, "token": Page access token}, from the SHAKYNTO_FB secret or "fb" in settings.json."""
+    x = os.environ.get('SHAKYNTO_FB')
+    return json.loads(x) if x else settings().get('fb')
+def fb_call(url, fields, body=None, headers=None):
+    if body is None: return json.loads(http(url, {'Content-Type': 'application/x-www-form-urlencoded'}, urllib.parse.urlencode(fields).encode()))
+    return json.loads(http(url + '?' + urllib.parse.urlencode(fields), headers or {}, body))
+def facebook(d, s, when):
+    """Send the same video to the Facebook Page: a short as a Reel, a long video as a Page video, going public at `when` where Facebook allows it."""
+    c = fb_settings()
+    if not (c and c.get('page') and c.get('token')): return ''
+    page, tok, f = c['page'], c['token'], d / 'video.mp4'; y = s['yt']
+    text = f"{y['title']}\n\n{y['description']}"
+    at = int(datetime.datetime.strptime(when, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp())
+    if s['format'] == 'short':
+        r = fb_call(FB + f'{page}/video_reels', dict(upload_phase='start', access_token=tok)); vid = r['video_id']
+        size = f.stat().st_size
+        with open(f, 'rb') as fh:
+            http(r.get('upload_url') or f'https://rupload.facebook.com/video-upload/v25.0/{vid}', {'Authorization': 'OAuth ' + tok, 'offset': '0', 'file_size': str(size), 'Content-Type': 'application/octet-stream'}, fh.read())
+        base = dict(access_token=tok, video_id=vid, upload_phase='finish', description=text, title=y['title'])
+        try: fb_call(FB + f'{page}/video_reels', dict(base, video_state='SCHEDULED', scheduled_publish_time=at))
+        except RuntimeError as e:
+            print('Facebook would not schedule the Reel, so it goes public now:', e); fb_call(FB + f'{page}/video_reels', dict(base, video_state='PUBLISHED'))
+    else:
+        b = uuid.uuid4().hex; parts = []
+        for k, v in dict(access_token=tok, title=y['title'], description=text, published='false', scheduled_publish_time=at).items():
+            parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode() + f.read_bytes() + b'\r\n')
+        vid = json.loads(http(f'https://graph-video.facebook.com/v25.0/{page}/videos', {'Content-Type': f'multipart/form-data; boundary={b}'}, b''.join(parts) + f'--{b}--\r\n'.encode()))['id']
+    say(f'Facebook Page-এ গেছে: {vid}'); return vid
 def one(minutes, hour, now, dhaka, log, mark=''):
     for _ in range(3):
         s = write_story('', '', 'long' if minutes >= 4 else 'short', minutes)
@@ -408,7 +440,9 @@ def one(minutes, hour, now, dhaka, log, mark=''):
     d = make(s); at = dhaka.replace(hour=hour, minute=0, second=0, microsecond=0) - datetime.timedelta(hours=6)
     if at < now + datetime.timedelta(hours=1): at = now + datetime.timedelta(hours=2)
     vid = upload(d, s, at.strftime('%Y-%m-%dT%H:%M:%SZ')) if settings()['yt'] else ''
-    new = dict(day=dhaka.date().isoformat() + mark, title=s['title'], video=vid); LOG.write_text(json.dumps(log + [new], ensure_ascii=False, indent=1), 'utf8'); return new
+    try: fb = facebook(d, s, at.strftime('%Y-%m-%dT%H:%M:%SZ'))   # a Facebook problem never stops YouTube
+    except Exception as e: fb = ''; print('Facebook problem, YouTube is fine:', e)
+    new = dict(day=dhaka.date().isoformat() + mark, title=s['title'], video=vid, **({'fb': fb} if fb else {})); LOG.write_text(json.dumps(log + [new], ensure_ascii=False, indent=1), 'utf8'); return new
 
 # ---------- page ----------
 class Web(BaseHTTPRequestHandler):
