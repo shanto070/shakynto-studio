@@ -560,7 +560,55 @@ def youtube_from_facebook(fb_id):
     for x in log:
         if x.get('fb') == fb_id: x['video'] = vid
     LOG.write_text(json.dumps(log, ensure_ascii=False, indent=1), 'utf8')
-if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('youtube:'):
+def gh_get(url):
+    """GET from the GitHub API with this run's own token. A download link is followed without the token, as the file store wants."""
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a): return None
+    try:
+        with urllib.request.build_opener(Stay).open(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'}), timeout=100) as r: return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308):
+            with urllib.request.urlopen(e.headers['Location'], timeout=600) as r: return r.read()
+        raise RuntimeError(f'GitHub {e.code}: {e.read()[:200].decode("utf8", "ignore")}')
+def length(f):
+    m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', subprocess.run([FF, '-i', str(f)], capture_output=True, text=True).stderr)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
+def facebook_today():
+    """Send today's YouTube videos that are not on the Facebook Page yet (topic 'facebook:today'). A time already past goes up now; a later one is set for its YouTube time.
+    The video files come from the run artifacts; a file belongs to a video when it was made within 90 minutes before the upload and has the same length."""
+    import io, zipfile
+    now = datetime.datetime.now(datetime.timezone.utc); day = (now + datetime.timedelta(hours=6)).date().isoformat()
+    log = json.loads(LOG.read_text('utf8')) if LOG.exists() else []
+    todo = [x for x in log if x['day'] in (day, day + ' long') and x.get('video') and not x.get('fb')]
+    if not todo: return print('Everything of today is already on Facebook.')
+    info = {v['id']: v for v in json.loads(http('https://www.googleapis.com/youtube/v3/videos?' + urllib.parse.urlencode(dict(part='snippet,contentDetails,status', id=','.join(x['video'] for x in todo))),
+        {'Authorization': 'Bearer ' + yt_token(settings())}, None))['items']}
+    repo = os.environ.get('GH_REPO', 'shanto070/shakynto-studio'); files = []
+    for a in json.loads(gh_get(f'https://api.github.com/repos/{repo}/actions/artifacts?per_page=60'))['artifacts']:
+        if a['expired'] or now - datetime.datetime.fromisoformat(a['created_at'].replace('Z', '+00:00')) > datetime.timedelta(hours=30): continue
+        z = zipfile.ZipFile(io.BytesIO(gh_get(a['archive_download_url'])))
+        for n in z.namelist():
+            m = re.search(r'(\d{4}-\d\d-\d\d-\d{6})/video\.mp4$', n)
+            if not m: continue
+            d = OUT / 'from-artifacts' / m[1]; d.mkdir(parents=True, exist_ok=True); (d / 'video.mp4').write_bytes(z.read(n))
+            files.append((datetime.datetime.strptime(m[1], '%Y-%m-%d-%H%M%S').replace(tzinfo=datetime.timezone.utc), length(d / 'video.mp4'), d))
+    say(f'{len(files)}টা ভিডিও ফাইল পাওয়া গেছে')
+    for x in todo:
+        v = info.get(x['video'])
+        if not v: print('YouTube does not know', x['video']); continue
+        m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', v['contentDetails']['duration']); sec = int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + int(m[3] or 0)
+        up = datetime.datetime.fromisoformat(v['snippet']['publishedAt'].replace('Z', '+00:00'))
+        fit = [t for t in files if abs(t[1] - sec) <= 1.5 and datetime.timedelta(0) < up - t[0] < datetime.timedelta(minutes=90)]
+        if not fit: print('No file fits', x['title'], sec, up); continue
+        made, _, d = max(fit, key=lambda t: t[0]); files.remove((made, _, d))
+        st = dict(format='long' if x['day'].endswith('long') else 'short', yt=dict(title=x['title'], description=v['snippet']['description'].replace('\n\nছবি আর কণ্ঠ AI দিয়ে তৈরি।', '')))
+        at = v['status'].get('publishAt'); late = not at or datetime.datetime.fromisoformat(at.replace('Z', '+00:00')) < now + datetime.timedelta(minutes=20)
+        try: x['fb'] = facebook(d, st, (at or now.strftime('%Y-%m-%dT%H:%M:%S'))[:19] + 'Z', now=late)
+        except Exception as e: print('Facebook problem with', x['title'], e)
+        LOG.write_text(json.dumps(log, ensure_ascii=False, indent=1), 'utf8')
+if __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('facebook:'):
+    facebook_today()
+elif __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('youtube:'):
     youtube_from_facebook(os.environ['TOPIC'].split(':', 1)[1].strip())
 elif __name__ == '__main__' and '--facebook-now' in sys.argv and os.environ.get('TOPIC', '').strip().lower().startswith('cover:'):
     cover_art()
