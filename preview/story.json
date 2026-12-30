@@ -1,225 +1,159 @@
 {
- "title": "ঘড়ির কাঁটা আর বাবার মাটির ব্যাংক",
- "thumb_text": "বাবার জমানো শেষ সিক্কা",
- "thumb_art": "An emotional Bangladeshi father in torn traditional clothing holding a broken clay piggy bank while hugging his son who holds a mark sheet.",
- "description": "প্রতিটি দিন একজন রিকশাচালকের জন্য সংগ্রাম। কিন্তু ছেলের পরীক্ষার ফি জমা দেওয়ার শেষ দিনে ঘড়ির কাঁটার সাথে দৌড়ে বাবা কি পারবে সময়মতো ফি জমা দিতে?",
+ "title": "প্রেশার কুকার কেন বাঁশি বাজায়, আর বাঁশি না থাকলে কী হতো?",
+ "thumb_text": "কুকারের বাঁশি",
+ "thumb_art": "A funny 3D cartoon host looking at a massive steam explosion from a pressure cooker in a colorful kitchen, dramatic lighting",
+ "description": "প্রেশার কুকারের বাঁশি নিয়ে আমাদের অনেকেরই মনে প্রশ্ন আছে। বাঁশি না থাকলে কি রান্না ভালো হতো নাকি বিপদ ঘটতো? জানতে সম্পূর্ণ ভিডিওটি দেখুন এবং আপনার মতামত জানান।",
  "tags": [
-  "Bangla Anime",
-  "Shakynto",
-  "Father Son Story",
-  "Emotional Bangla Story",
-  "Rickshaw Puller Life",
-  "Bangladesh Story",
-  "Result Day",
-  "2D Animation",
-  "Bangla Cartoon",
-  "Motivation Bangla",
-  "Sacrifice of Father",
-  "Inspiring Story",
-  "Bangla Audio Story"
+  "pressure cooker",
+  "science facts",
+  "bangla shorts",
+  "curiosity",
+  "cooking facts",
+  "viral reels",
+  "proshar kucar",
+  "science in bengali",
+  "fun facts",
+  "kitchen science",
+  "why cooker whistles",
+  "bangla video",
+  "amazing facts",
+  "trending",
+  "education"
  ],
- "mood": "tense",
- "character": "Rahim, a 42-year-old Bangladeshi rickshaw puller with sunken eyes, short dark hair mixed with grey, wearing a faded blue cotton shirt and a traditional checkered lungi.",
+ "mood": "happy",
  "scenes": [
   {
-   "say": "বিকেল চারটের মধ্যে স্কুলের পরীক্ষার ফি জমা না দিলে শফিকের পড়ালেখা বন্ধ হয়ে যাবে।",
-   "art": "A humble wooden room in a Bangladeshi village, afternoon light fading through the window, Rahim rapidly shaking a heavy clay piggy bank, eye level shot.",
+   "say": "আচ্ছা, কখনো ভেবেছেন কি, কুকারের বাঁশিটা ফেলে দিয়ে যদি এমনিই রান্না করতাম কী হতো?",
+   "art": "3D cartoon host holding a pressure cooker weight with a mischievous smile in a bright kitchen, medium shot",
    "cast": "main",
-   "move": "impact",
-   "fx": "dust",
-   "stage": {
-    "place": "room",
-    "time": "day",
-    "camera": "wide",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "shofik",
-      "at": "center",
-      "action": "sad",
-      "emotion": "sad",
-      "holds": "none"
-     }
-    ]
-   }
+   "move": "push",
+   "mark": "question",
+   "at": "top",
+   "warn": false,
+   "fx": "none"
   },
   {
-   "say": "রহিম পেডেলে গায়ের সব জোর ঢেলে দেয়, যেন সময়ের সাথে পাল্লা দিচ্ছে।",
-   "art": "A busy Bangladeshi small town street, Rahim pulling a traditional red and green painted rickshaw violently under bright hot sunlight, low angle fast tracking shot.",
-   "cast": "main",
-   "move": "right",
-   "fx": "speed",
-   "stage": {
-    "place": "street",
-    "time": "day",
-    "camera": "wide",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "rahim",
-      "at": "center",
-      "action": "run_in",
-      "emotion": "nervous",
-      "holds": "rickshaw"
-     }
-    ]
-   }
-  },
-  {
-   "say": "হঠাৎ পেছনের চাকা পাংচার হয়ে যায়, ঘড়িতে তখন সাড়ে তিনটে বেজে গেছে।",
-   "art": "Rickshaw tire goes flat on a dusty road edge, Rahim kneeling down frantically with sweat dripping off his forehead, close-up shot.",
-   "cast": "main",
-   "move": "down",
-   "fx": "dust",
-   "stage": {
-    "place": "street",
-    "time": "day",
-    "camera": "close",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "rahim",
-      "at": "center",
-      "action": "sad",
-      "emotion": "scared",
-      "holds": "rickshaw"
-     }
-    ]
-   }
-  },
-  {
-   "say": "রিকশা রাস্তার পাশে রেখে মাটির ব্যাংক বুকের কাছে চেপে স্কুলের দিকে দৌড়ায় রহিম।",
-   "art": "Rahim running barefoot along the paved street, holding the tightly wrapped clay pot against his chest, high angle medium shot.",
+   "say": "চলুন আজ সেটাই ট্রাই করে দেখি!",
+   "art": "The host excitedly putting the cooker on the stove without the weight, close up on the stove",
    "cast": "main",
    "move": "left",
-   "fx": "speed",
-   "stage": {
-    "place": "street",
-    "time": "day",
-    "camera": "pan",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "rahim",
-      "at": "left",
-      "action": "run_in",
-      "emotion": "nervous",
-      "holds": "money"
-     }
-    ]
-   }
+   "mark": "none",
+   "at": "center",
+   "warn": false,
+   "fx": "none"
   },
   {
-   "say": "স্কুলের অফিস বন্ধ হওয়ার ঠিক আগে হাঁপাতে হাঁপাতে ঢোকে রহিম— 'স্যার, আমার ছেলের ফি-টা নিয়ে নিন!'",
-   "art": "School office gate, Rahim standing exhausted before an older male teacher aged 50 with glasses and a white panjabi, holding out small metallic coins, medium shot.",
-   "cast": "other",
-   "move": "push",
-   "fx": "none",
-   "stage": {
-    "place": "school",
-    "time": "day",
-    "camera": "wide",
-    "fx": "none",
-    "speaker": "rahim",
-    "people": [
-     {
-      "id": "rahim",
-      "at": "left",
-      "action": "talk",
-      "emotion": "nervous",
-      "holds": "money"
-     },
-     {
-      "id": "teacher",
-      "at": "right",
-      "action": "idle",
-      "emotion": "neutral",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "শিক্ষক নরম গলায় বলেন, 'রহিম ভাই, শফিকের পার্টটাইম কাজের টাকায় ও তো দুপুরেই ফি জমা দিয়ে গেছে!'",
-   "art": "The smiling school master pointing towards the hallway, light sun rays entering through the corridor, wide eye-level shot.",
-   "cast": "other",
-   "move": "right",
-   "fx": "rays",
-   "stage": {
-    "place": "school",
-    "time": "day",
-    "camera": "close",
-    "fx": "none",
-    "speaker": "teacher",
-    "people": [
-     {
-      "id": "teacher",
-      "at": "center",
-      "action": "talk",
-      "emotion": "happy",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "বারান্দা দিয়ে হেঁটে আসে ১৪ বছরের শফিক, তার হাতে পরীক্ষার এডমিট কার্ড।",
-   "art": "Shofik, a 14-year-old boy with neatly combed black hair, wearing a clean white school uniform with blue trousers, holding an exam admit card, walking forward.",
-   "cast": "other",
-   "move": "push",
-   "fx": "rays",
-   "stage": {
-    "place": "school",
-    "time": "day",
-    "camera": "wide",
-    "fx": "sparkle",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "shofik",
-      "at": "right",
-      "action": "walk_in",
-      "emotion": "happy",
-      "holds": "ticket"
-     },
-     {
-      "id": "rahim",
-      "at": "left",
-      "action": "idle",
-      "emotion": "surprised",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "'বাবা, তোমার মাটির ব্যাংক ভাঙতে হবে না। এবার পরীক্ষাটা ভালো দিয়ে আমি তোমার কষ্ট দূর করব।'",
-   "art": "Shofik hugging his tearful father Rahim tightly in the school yard, golden evening sunlight framing them warmly, beautiful medium close-up shot.",
-   "cast": "other",
+   "say": "চুলা অন করলাম, আর দেখতে দেখতে ভেতরের তাপমাত্রা বাড়তে লাগলো।",
+   "art": "Stove flame burning brightly under the pressure cooker, heat waves visible, close up",
+   "cast": "none",
    "move": "up",
-   "fx": "none",
-   "stage": {
-    "place": "school",
-    "time": "day",
-    "camera": "close",
-    "fx": "hearts",
-    "speaker": "shofik",
-    "people": [
-     {
-      "id": "shofik",
-      "at": "center",
-      "action": "talk",
-      "emotion": "proud",
-      "holds": "ticket"
-     }
-    ]
-   }
+   "mark": "heat",
+   "at": "bottom",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "পানি ফুটছে তো ফুটছেই, বাষ্প বের হওয়ার কোনো রাস্তাই নেই!",
+   "art": "Water boiling furiously inside the sealed cooker, steam bubbles rising, cutaway animation",
+   "cast": "none",
+   "move": "pull",
+   "mark": "smoke",
+   "at": "center",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "হঠাৎ করেই কুকারটা কেঁপে উঠলো দুলে দুলে!",
+   "art": "The 3D pressure cooker shaking violently on the burner, wide angle",
+   "cast": "none",
+   "move": "impact",
+   "mark": "sparks",
+   "at": "top",
+   "warn": true,
+   "fx": "none"
+  },
+  {
+   "say": "বুম! পুরো রান্নাঘর তখন ডালা-ডালিতে একাকার!",
+   "art": "A funny cartoon explosion of rice and curry splashing all over the kitchen walls, wide shot",
+   "cast": "none",
+   "move": "impact",
+   "mark": "splash",
+   "at": "center",
+   "warn": true,
+   "fx": "none"
+  },
+  {
+   "say": "বাব্বা! এ তো পুরো একটা ছোটখাটো বোমা!",
+   "art": "Host covered in rice and curry, looking shocked with wide eyes, medium shot",
+   "cast": "main",
+   "move": "right",
+   "mark": "cross",
+   "at": "top",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "আসলে প্রেশার কুকার কাজ করে একটা ইঞ্জিনের মতো।",
+   "art": "Host pointing to an animated diagram of pressure building inside, medium shot",
+   "cast": "main",
+   "move": "push",
+   "mark": "arrow",
+   "at": "right",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "যত তাপ বাড়ে, ভেতরের বাষ্পের চাপ তত দ্বিগুণ হতে থাকে।",
+   "art": "Steam molecules bouncing rapidly inside the locked pot, close up",
+   "cast": "none",
+   "move": "up",
+   "mark": "heat",
+   "at": "center",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "এই অতিরিক্ত চাপ বের করে দিতেই ওই ছোট বাঁশিটার জন্ম।",
+   "art": "Steam safely escaping through the whistling valve in a neat jet, close up",
+   "cast": "none",
+   "move": "down",
+   "mark": "check",
+   "at": "top",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "বাঁশিটা নড়ে আর সুস্বাদু রান্নার ঘ্রাণ চারদিকে ছড়িয়ে পড়ে।",
+   "art": "A friendly steam whistle blowing with musical notes around it, medium shot",
+   "cast": "none",
+   "move": "left",
+   "mark": "ring",
+   "at": "top",
+   "warn": false,
+   "fx": "none"
+  },
+  {
+   "say": "তাই কুকার নিয়ে ভুলেও এই বোকামি করতে যাবেন না যেন!",
+   "art": "Host wagging a finger warningly with a serious yet funny face, close up",
+   "cast": "main",
+   "move": "pull",
+   "mark": "cross",
+   "at": "center",
+   "warn": true,
+   "fx": "none"
+  },
+  {
+   "say": "আপনার কুকার কয়টা বাঁশি বাজার পর নামান? কমেন্টে জানান!",
+   "art": "Host smiling and pointing down towards the comment section, medium shot",
+   "cast": "main",
+   "move": "push",
+   "mark": "question",
+   "at": "bottom",
+   "warn": false,
+   "fx": "none"
   }
  ],
+ "character": "Host: a cheerful young Bangladeshi man in his twenties, short wavy black hair, round glasses, a teal t-shirt with a small yellow lightning bolt, khaki trousers, big expressive eyes, stylized 3D cartoon character.",
  "format": "short",
  "minutes": 1.0
 }
