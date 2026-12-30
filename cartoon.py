@@ -237,7 +237,7 @@ def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=Non
     if pose == 'sit':
         for dx in (-2, 2):
             k, e = limb(cv, dx, hip, math.radians(90), leg * .5, math.radians(-90), seat, skin if L['outfit'] == 'lungi' else pants, 7.5)
-            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else '#e84393'))
+            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else ('#e84393' if L['g'] == 'f' else '#2d6cdf')))
     else:
         for side, dx in ((1, 3.5), (-1, -3.5)):
             if walk is not None: a = math.sin(walk + (0 if side > 0 else math.pi)) * (.55 if pose == 'run' else .38); b = max(0, -math.sin(walk + (0 if side > 0 else math.pi))) * .9
@@ -245,7 +245,7 @@ def person(cv, who, x, gy, h, facing, pose, emo, t, talk=0., walk=None, prop=Non
             if L['outfit'] == 'lungi': col = L['bottom']
             else: col = pants
             k, e = limb(cv, dx, hip, a, leg * .52, -b, leg * .5, skin if L['outfit'] == 'lungi' else col, 7.5)
-            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else '#e84393'))
+            rrect(cv, e[0] - 3, e[1] - 2.5, 9, 4.5, 2.2, P('#3a2f2f' if not kid else ('#e84393' if L['g'] == 'f' else '#2d6cdf')))
     # back arm
     pa = POSE.get(pose, POSE['idle']); wig = math.sin(t * 3 + seed) * 6
     if walk is not None: fa, ba = ((math.degrees(-math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[0][1]), (math.degrees(math.sin(walk)) * (1.4 if pose == 'run' else .9), pa[1][1]))
