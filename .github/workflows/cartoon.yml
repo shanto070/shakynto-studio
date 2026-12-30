@@ -1,0 +1,34 @@
+name: Daily 3D explainers
+on:
+  schedule:
+    - cron: "37 8 * * *"  # 14:37 in Dhaka
+    - cron: "37 12 * * *" # 18:37
+    - cron: "47 15 * * *" # 21:47 - three 1-minute 3D why-and-what-if videos a day, each posted to Facebook at once and to YouTube
+permissions:
+  contents: write
+concurrency: daily
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 skia-python==144.1
+      - run: sudo apt-get install -y -qq libegl1 libgl1 > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1)
+      - run: python cartoon.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          MINUTES: "1"
+          KIND: "3D explainer"
+          DAILY_MAX: "3"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: explainer, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
+      - if: always()
+        run: |
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add titles.json && git commit -m "Remember today's explainer" && git pull --rebase -q && git push || echo "Nothing new"
