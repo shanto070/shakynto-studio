@@ -1,9 +1,7 @@
 name: Daily short
 on:
   schedule: # GitHub sometimes skips a time, so there are three; a finished day is not repeated
-    - cron: "17 2 * * *" # 08:17 in Dhaka
-    - cron: "41 4 * * *" # 10:41
-    - cron: "23 7 * * *" # 13:23
+    - cron: "17 1-16 * * *" # every hour from 07:17 to 22:17 in Dhaka: GitHub often skips or delays scheduled runs, and a run only makes what today still lacks
   workflow_dispatch:
     inputs:
       minutes:

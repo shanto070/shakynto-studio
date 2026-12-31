@@ -1,9 +1,7 @@
 name: Daily 3D explainers
 on:
   schedule:
-    - cron: "37 8 * * *"  # 14:37 in Dhaka
-    - cron: "37 12 * * *" # 18:37
-    - cron: "47 15 * * *" # 21:47 - three 1-minute 3D why-and-what-if videos a day, each posted to Facebook at once and to YouTube
+    - cron: "37 8-17 * * *" # every hour from 14:37 to 23:37 in Dhaka; one 3D video is due after 14:00, the second after 18:00 and the third after 21:00
 permissions:
   contents: write
 concurrency: daily
