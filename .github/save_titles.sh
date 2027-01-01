@@ -11,7 +11,7 @@ add = [x for x in m if x not in r]
 if add: json.dump(r + add, open('titles.json', 'w'), ensure_ascii=False, indent=1)
 print('new titles:', len(add))"
   git diff --quiet titles.json && exit 0
-  git add titles.json && git commit -qm "${1:-Remember today's videos}" && git push -q origin HEAD:main && exit 0
+  git add titles.json && git commit -qm "${1:-Remember todays videos}" && git push -q origin HEAD:main && exit 0
   sleep $((RANDOM % 10 + 3))
 done
 echo "Could not save titles.json"
