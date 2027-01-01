@@ -596,7 +596,33 @@ def facebook(d, s, when, now=False):
             parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode() + f.read_bytes() + b'\r\n')
         vid = json.loads(http(f'https://graph-video.facebook.com/v25.0/{page}/videos', {'Content-Type': f'multipart/form-data; boundary={b}'}, b''.join(parts) + f'--{b}--\r\n'.encode()))['id']
-    say(f'Facebook Page-এ গেছে: {vid}'); return vid
+    say(f'Facebook Page-এ গেছে: {vid}')
+    instagram(page, tok, vid, text)
+    return vid
+def instagram(page, tok, vid, text):
+    """Post the same video as an Instagram Reel on the Instagram profile linked to this Facebook Page (if there is one).
+    Instagram needs the video at a public address, so it uses the Facebook copy once Facebook has processed it. Any problem is only printed."""
+    try:
+        ig = json.loads(urllib.request.urlopen(FB + f'{page}?fields=instagram_business_account&access_token={tok}', timeout=60).read()).get('instagram_business_account', {}).get('id')
+        if not ig: return ''
+        src = ''
+        for _ in range(60):                                        # wait up to ~15 minutes for Facebook to finish processing
+            j = json.loads(urllib.request.urlopen(FB + f'{vid}?fields=source,status&access_token={tok}', timeout=60).read())
+            src = j.get('source') or ''
+            if src: break
+            time.sleep(15)
+        if not src: return print('Instagram: the Facebook copy was not ready, skipped')
+        cap = text[:2150]
+        m = fb_call(FB + f'{ig}/media', dict(media_type='REELS', video_url=src, caption=cap, share_to_feed='true', access_token=tok))['id']
+        for _ in range(60):
+            st = json.loads(urllib.request.urlopen(FB + f'{m}?fields=status_code&access_token={tok}', timeout=60).read()).get('status_code')
+            if st == 'FINISHED': break
+            if st == 'ERROR': return print('Instagram could not process the video')
+            time.sleep(10)
+        r = fb_call(FB + f'{ig}/media_publish', dict(creation_id=m, access_token=tok))
+        say(f"Instagram-এ গেছে: {r.get('id')}"); return r.get('id')
+    except Exception as e:
+        print('Instagram post skipped:', str(e)[:300]); return ''
 def one(minutes, hour, now, dhaka, log, mark=''):
     for _ in range(3):
         s = write_story('', '', 'long' if minutes >= 4 else 'short', minutes)
