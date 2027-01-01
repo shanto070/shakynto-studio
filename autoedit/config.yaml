@@ -1,0 +1,58 @@
+# Shakynto AutoEdit (Studio এর ভেতরে) — সব সেটিং এখানে
+channel:
+  name: Shakynto
+  handle_text: "ফলো করো Shakynto"
+  language: bn
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  max_seconds: 58          # Shorts/Reels এর নিচে রাখা
+  style: bold_yellow       # assets/styles.json এর একটা স্টাইল
+
+# প্রতিদিন কয়টা ভিডিও আর কোন বিষয়
+daily:
+  videos_per_day: 2
+  categories: [business, farming, history, motivation, whatif]
+
+# ০১ Rough Cut: ভয়েসের বাড়তি চুপ থাকা কেটে ফেলা
+rough_cut:
+  max_pause: 0.35          # এর চেয়ে লম্বা বিরতি কেটে ছোট করা হবে (সেকেন্ড)
+  trim_edges: true
+  recording_inbox: inbox/  # নিজে রেকর্ড করলে এখানে রাখো (ঐচ্ছিক)
+
+# ০২ B-roll: ফ্রি ফুটেজ (API key না থাকলে নিজে আঁকা ব্যাকগ্রাউন্ড)
+broll:
+  providers: [pexels, pixabay]
+  orientation: portrait
+  only_free_license: true
+
+# ০৫ HyperFrames: কাটের ছন্দ
+rhythm:
+  preset: viral_fast       # viral_fast | calm_explainer | custom
+  reference_video: ""      # কোনো ভাইরাল ভিডিওর কাট কপি করতে চাইলে তার পাথ
+
+# ০৬ OpenScreen বিকল্প: ওয়েবসাইটের স্ক্রিন ক্যাপচার + অটো জুম
+screen_capture:
+  enabled: true
+
+# ০৭-০৮ নিজের মুখ রেকর্ড করলে (ফেসলেস মোডে বন্ধ)
+presenter:
+  enabled: false
+
+voice:
+  engine: gemini           # gemini (Studio এর কণ্ঠ) | edge (Microsoft নিউরাল বাংলা) | espeak (অফলাইন, রোবটিক)
+  edge_voice: bn-BD-NabanitaNeural
+  rate: "+8%"
+
+# ০৯ সাউন্ড ইফেক্ট, ১০ মিউজিক
+audio:
+  music_dir: assets/music  # YouTube Audio Library / Pixabay থেকে নামানো গান এখানে রাখলে সেগুলো চলবে
+  music_volume: 0.16
+  sfx: true
+
+publish:
+  youtube: true
+  facebook: true
+  privacy: public

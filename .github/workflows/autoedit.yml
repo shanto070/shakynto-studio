@@ -1,0 +1,44 @@
+name: AutoEdit videos
+on:
+  # সময়সূচি পরে চালু হবে, আগে কণ্ঠ শুনে দেখা হচ্ছে
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "YouTube আর Facebook এ পোস্ট করবে? (বন্ধ = শুধু ভিডিও বানাবে)"
+        type: boolean
+        default: false
+      topic:
+        description: "রেডি স্ক্রিপ্টের id, যেমন tea-stall-profit (ফাঁকা = Gemini নতুন লিখবে)"
+        default: ""
+      category:
+        description: "business / farming / history / motivation / whatif (ফাঁকা = র‍্যান্ডম)"
+        default: ""
+permissions:
+  contents: write
+concurrency: autoedit
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 pyyaml playwright edge-tts espeakng-loader && python -m playwright install --with-deps chromium
+      - run: python autoedit.py ${{ inputs.publish && '' || '--draft' }}
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          TOPIC_ID: ${{ inputs.topic }}
+          CATEGORY: ${{ inputs.category }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: autoedit, path: "videos/autoedit-*/video.mp4", retention-days: 5, if-no-files-found: ignore }
+      - if: always()
+        run: |
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add titles.json && git commit -m "Remember today's AutoEdit video" && git pull --rebase -q && git push || echo "Nothing new"

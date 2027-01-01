@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<!-- ০৩ Motion Graphics + ০৫ HyperFrames-ধাঁচের HTML কম্পোজিশন।
+     renderAt(t) দিলে ঠিক সেই মুহূর্তের ফ্রেম আঁকে, তাই রেন্ডার প্রতিবার একদম একই হয়। -->
+<style>
+@font-face{font-family:Baloo;src:url(FONTS/baloo-da-2-bengali-800-normal.woff2);font-weight:800;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD2,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1}
+@font-face{font-family:Baloo;src:url(FONTS/baloo-da-2-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:Baloo;src:url(FONTS/baloo-da-2-bengali-600-normal.woff2);font-weight:600;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC}
+@font-face{font-family:Baloo;src:url(FONTS/baloo-da-2-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Hind;src:url(FONTS/hind-siliguri-bengali-700-normal.woff2);font-weight:700;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC}
+@font-face{font-family:Hind;src:url(FONTS/hind-siliguri-latin-700-normal.woff2);font-weight:700}
+:root{--bg:#0d1122;--bg2:#1b1f45;--acc:#ffd23f;--acc2:#ff4d5e;--ink:#fff;--mint:#3ee6b0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:Baloo,Hind,sans-serif;color:var(--ink)}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-60px;will-change:transform}
+.bg img{width:100%;height:100%;object-fit:cover}
+.bg .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,25,.55) 0%,rgba(8,10,25,.35) 35%,rgba(8,10,25,.82) 75%,rgba(8,10,25,.95) 100%)}
+.drawn{position:absolute;inset:0;background:radial-gradient(1200px 900px at 20% 10%,#2b2f7a 0%,transparent 60%),radial-gradient(900px 900px at 90% 80%,#5a1d4d 0%,transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg))}
+.dots{position:absolute;inset:0}
+.dot{position:absolute;border-radius:50%;background:rgba(255,255,255,.08)}
+.ghost{position:absolute;left:50%;top:46%;width:1100px;height:1100px;margin:-550px;opacity:.07}
+.scene{position:absolute;inset:0;display:none}
+.content{position:absolute;left:70px;right:70px;top:330px;min-height:1020px;transform-origin:50% 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;will-change:transform,opacity}
+.icon{width:250px;height:250px;margin-bottom:30px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+.head{font-weight:800;font-size:112px;line-height:1.22;text-shadow:0 8px 0 rgba(0,0,0,.35)}
+.head .w{display:inline-block;margin:0 .12em}
+.head .hl{color:var(--bg);background:var(--acc);padding:0 .16em;border-radius:18px;text-shadow:none}
+.label{font-weight:600;font-size:78px;line-height:1.2;opacity:.95}
+.value{font-weight:800;font-size:210px;line-height:1.05;color:var(--acc);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 60px rgba(255,210,63,.35);margin:20px 0}
+.unit{font-weight:800;font-size:96px;color:#fff}
+.sub{font-weight:600;font-size:66px;margin-top:18px;padding:8px 36px;border-radius:60px;background:rgba(255,255,255,.12)}
+.bars{width:100%;margin-top:40px;display:flex;flex-direction:column;gap:34px}
+.bar{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.bar .bl{font-weight:600;font-size:58px;display:flex;justify-content:space-between;width:100%}
+.bar .bl b{color:var(--acc);font-weight:800}
+.bar .track{width:100%;height:58px;border-radius:30px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar .fill{height:100%;border-radius:30px;background:linear-gradient(90deg,var(--acc2),var(--acc));transform-origin:left}
+.items{width:100%;margin-top:44px;display:flex;flex-direction:column;gap:30px;text-align:left}
+.item{display:flex;align-items:center;gap:30px;font-weight:600;font-size:62px;line-height:1.25;background:rgba(255,255,255,.1);border-radius:34px;padding:26px 34px}
+.item .n{flex:none;width:92px;height:92px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:800;font-size:60px;display:flex;align-items:center;justify-content:center}
+.phone{width:760px;height:1020px;border-radius:60px;border:14px solid #fff;overflow:hidden;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.phone img{position:absolute;left:0;top:0;width:100%;will-change:transform}
+.follow{margin-top:60px;font-weight:800;font-size:76px;background:var(--acc2);color:#fff;padding:20px 64px;border-radius:80px;box-shadow:0 14px 0 #a3182a}
+#brand{position:absolute;left:60px;top:86px;font-family:Baloo;font-weight:800;font-size:54px;letter-spacing:1px;padding:8px 30px 4px;border-radius:40px;background:rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.25)}
+#brand span{color:var(--acc)}
+#prog{position:absolute;left:0;top:0;height:12px;background:var(--acc)}
+#cap{position:absolute;left:60px;right:60px;top:1430px;text-align:center;font-family:Hind;font-weight:700;font-size:86px;line-height:1.25;
+  -webkit-text-stroke:14px #000;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.6)}
+#cap .c{display:inline-block;margin:0 .14em}
+#cap .now{color:var(--acc);transform:scale(1.08)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="stage"></div>
+<div id="brand">Shaky<span>nto</span></div>
+<div id="prog"></div>
+<div id="cap"></div>
+<div id="flash"></div>
+<script>
+const TL = /*TIMELINE*/null;
+const ICONS = {
+ cup:`<svg viewBox="0 0 200 200"><path d="M70 20c-10 14 10 20 0 36M100 14c-10 14 10 22 0 40M130 20c-10 14 10 20 0 36" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/><path d="M38 70h114l-10 92a18 18 0 0 1-18 16H66a18 18 0 0 1-18-16z" fill="#ffd23f"/><path d="M150 88h10a24 24 0 0 1 0 48h-14" stroke="#ffd23f" stroke-width="14" fill="none"/><rect x="26" y="178" width="148" height="12" rx="6" fill="#ff4d5e"/><path d="M52 88h96" stroke="#c98a12" stroke-width="10" stroke-linecap="round"/></svg>`,
+ coin:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="150" rx="70" ry="22" fill="#c98a12"/><rect x="30" y="118" width="140" height="32" fill="#c98a12"/><ellipse cx="100" cy="118" rx="70" ry="22" fill="#ffd23f"/><circle cx="100" cy="72" r="58" fill="#ffd23f" stroke="#c98a12" stroke-width="10"/><text x="100" y="95" font-size="66" text-anchor="middle" fill="#8a5a00" font-family="Baloo" font-weight="800">৳</text></svg>`,
+ chart:`<svg viewBox="0 0 200 200"><rect x="28" y="110" width="34" height="62" rx="8" fill="#3ee6b0"/><rect x="83" y="70" width="34" height="102" rx="8" fill="#ffd23f"/><rect x="138" y="32" width="34" height="140" rx="8" fill="#ff4d5e"/><path d="M20 180h164" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>`,
+ shop:`<svg viewBox="0 0 200 200"><rect x="34" y="84" width="132" height="92" rx="8" fill="#fff"/><path d="M24 84l18-46h116l18 46z" fill="#ff4d5e"/><path d="M50 38l-8 46M84 38l-4 46M116 38l4 46M150 38l8 46" stroke="#fff" stroke-width="8"/><rect x="82" y="116" width="36" height="60" rx="4" fill="#ffd23f"/><rect x="46" y="104" width="28" height="28" rx="4" fill="#3ee6b0"/><rect x="126" y="104" width="28" height="28" rx="4" fill="#3ee6b0"/></svg>`,
+ question:`<svg viewBox="0 0 200 200"><path d="M30 40a20 20 0 0 1 20-20h100a20 20 0 0 1 20 20v80a20 20 0 0 1-20 20H90l-40 36v-36a20 20 0 0 1-20-20z" fill="#ffd23f"/><text x="100" y="118" font-size="100" text-anchor="middle" fill="#0d1122" font-family="Baloo" font-weight="800">?</text></svg>`,
+ globe:`<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="78" fill="#3a8dff"/><path d="M60 50c20 10 10 30 30 34s10 30-10 36-10 30 6 40M130 36c-6 20 14 26 30 30M150 110c-20 0-26 20-14 36" stroke="#3ee6b0" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="100" cy="100" r="78" fill="none" stroke="#fff" stroke-width="8"/></svg>`,
+ leaf:`<svg viewBox="0 0 200 200"><path d="M40 160C40 80 90 34 170 30c0 80-44 130-122 130z" fill="#3ee6b0"/><path d="M40 160C80 118 110 90 150 56" stroke="#0d6b4d" stroke-width="10" fill="none" stroke-linecap="round"/></svg>`,
+ bulb:`<svg viewBox="0 0 200 200"><circle cx="100" cy="84" r="58" fill="#ffd23f"/><rect x="72" y="132" width="56" height="34" rx="8" fill="#fff"/><rect x="82" y="168" width="36" height="14" rx="6" fill="#fff"/><path d="M84 84l16 20 16-20" stroke="#c98a12" stroke-width="8" fill="none"/></svg>`,
+ clock:`<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="76" fill="#fff"/><circle cx="100" cy="100" r="76" fill="none" stroke="#ff4d5e" stroke-width="14"/><path d="M100 56v48l30 18" stroke="#0d1122" stroke-width="12" fill="none" stroke-linecap="round"/></svg>`,
+ heart:`<svg viewBox="0 0 200 200"><path d="M100 176S24 128 24 74a40 40 0 0 1 76-18 40 40 0 0 1 76 18c0 54-76 102-76 102z" fill="#ff4d5e"/></svg>`
+};
+const BN="০১২৩৪৫৬৭৮৯";
+const toBn=s=>String(s).replace(/\d/g,d=>BN[d]);
+const fromBn=s=>String(s).replace(/[০-৯]/g,d=>BN.indexOf(d));
+const fmt=n=>{n=Math.round(n);let s=String(n);if(s.length>3){let last=s.slice(-3),rest=s.slice(0,-3);rest=rest.replace(/\B(?=(\d{2})+(?!\d))/g,",");s=rest+","+last;}return toBn(s)};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const back=x=>{x=clamp(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
+
+const stage=document.getElementById('stage');
+function seeded(i){let s=i*9301+49297;return()=>((s=(s*9301+49297)%233280)/233280)}
+TL.scenes.forEach((sc,i)=>{
+  const root=el('div','scene');
+  const bg=el('div','bg');
+  if(sc.image && sc.type!=='screen'){bg.innerHTML=`<img src="${sc.image}"><div class="shade"></div>`}
+  else{bg.innerHTML=`<div class="drawn"></div><div class="ghost">${ICONS[sc.icon]||ICONS.bulb}</div><div class="dots"></div>`;
+    const r=seeded(i+3),dots=bg.querySelector('.dots');for(let k=0;k<14;k++){const d=el('div','dot');const z=30+r()*120;Object.assign(d.style,{width:z+'px',height:z+'px',left:r()*1100+'px',top:r()*1900+'px'});d.dataset.sp=(r()*2-1).toFixed(2);dots.appendChild(d)}}
+  root.appendChild(bg);
+  const c=el('div','content');
+  const icon=ICONS[sc.icon]||ICONS.bulb;
+  if(sc.type==='hook'){
+    c.appendChild(el('div','icon',icon));
+    const h=el('div','head');const words=sc.show.split(/\s+/);const hlFrom=Math.max(0,words.length-2);
+    words.forEach((w,k)=>{const s=el('span','w'+(k>=hlFrom?' hl':''),w);h.appendChild(s)});c.appendChild(h);
+  }else if(sc.type==='stat'){
+    c.appendChild(el('div','icon',icon));c.appendChild(el('div','label',sc.show));
+    c.appendChild(el('div','value',sc.value||''));if(sc.sub)c.appendChild(el('div','sub',sc.sub));
+  }else if(sc.type==='big'){
+    c.appendChild(el('div','label',sc.show));c.appendChild(el('div','value','০'));
+    if(sc.unit)c.appendChild(el('div','unit',sc.unit));
+  }else if(sc.type==='bars'){
+    c.appendChild(el('div','icon',icon));c.appendChild(el('div','label',sc.show));
+    const b=el('div','bars');const mx=Math.max(...sc.items.map(x=>x.value));
+    sc.items.forEach(it=>{const r=el('div','bar');r.innerHTML=`<div class="bl"><span>${it.label}</span><b>${fmt(it.value)}৳</b></div><div class="track"><div class="fill" style="width:${it.value/mx*100}%"></div></div>`;b.appendChild(r)});c.appendChild(b);
+  }else if(sc.type==='list'){
+    c.appendChild(el('div','label',sc.show));const b=el('div','items');
+    (sc.items||[]).forEach((it,k)=>{b.appendChild(el('div','item',`<div class="n">${toBn(k+1)}</div><div>${it.label}</div>`))});c.appendChild(b);
+  }else if(sc.type==='screen'){
+    c.appendChild(el('div','label',sc.show));const p=el('div','phone');if(sc.image)p.innerHTML=`<img src="${sc.image}">`;p.style.marginTop='30px';c.appendChild(p);
+  }else{ // cta
+    c.appendChild(el('div','icon',icon));c.appendChild(el('div','head',sc.show));
+    if(sc.sub)c.appendChild(el('div','sub',sc.sub));c.appendChild(el('div','follow','ফলো করো ▶'));
+  }
+  root.appendChild(c);stage.appendChild(root);
+  sc._root=root;sc._bg=bg;sc._c=c;
+  // ক্যাপশনের শব্দ-সময় (ভয়েসের দৈর্ঘ্য অনুযায়ী ভাগ)
+  const words=sc.say.split(/\s+/).filter(Boolean);const tot=words.reduce((a,w)=>a+w.length+2,0);let acc=0;
+  sc._words=words.map(w=>{const s=acc/tot*sc.voice_dur;acc+=w.length+2;return{w,s,e:acc/tot*sc.voice_dur}});
+  sc._chunks=[];for(let k=0;k<words.length;k+=3)sc._chunks.push(sc._words.slice(k,k+3));
+});
+const cap=document.getElementById('cap'),prog=document.getElementById('prog'),flash=document.getElementById('flash');
+let lastCap='';
+window.renderAt=function(t){
+  prog.style.width=(clamp(t/TL.total)*100)+'%';
+  let cur=null;
+  TL.scenes.forEach(sc=>{const on=t>=sc.start&&t<sc.start+sc.dur;sc._root.style.display=on?'block':'none';if(on)cur=sc});
+  if(!cur){cur=TL.scenes[TL.scenes.length-1];cur._root.style.display='block'}
+  const lt=t-cur.start, sc=cur;
+  // ব্যাকগ্রাউন্ড: ধীর জুম + বিটে জুম-পাঞ্চ (HyperFrames ছন্দ)
+  let punch=1;for(const b of sc.beats){const d=lt-b;if(d>=0&&d<0.5)punch=Math.max(punch,1+(TL.punch-1)*(1-eo(d/0.5)))}
+  const kb=1.06+0.08*(lt/sc.dur);
+  sc._bg.style.transform=`scale(${kb*punch}) translateY(${-20*lt/sc.dur}px)`;
+  sc._bg.querySelectorAll('.dot').forEach((d,k)=>d.style.transform=`translateY(${-t*40*d.dataset.sp}px)`);
+  // দৃশ্যে ঢোকা
+  const inT=back(lt/0.38);
+  sc._c.style.opacity=clamp(lt/0.18);
+  sc._c.style.transform=`translateY(${(1-inT)*90}px) scale(${(0.86+0.14*inT)*(sc.fit||1)})`;
+  flash.style.opacity=sc===TL.scenes[0]?0:Math.max(0,0.35-lt*3);
+  const ic=sc._c.querySelector('.icon');if(ic){const b=back((lt-0.05)/0.45);ic.style.transform=`scale(${b}) rotate(${Math.sin(t*2.2)*4}deg) translateY(${Math.sin(t*3)*8}px)`}
+  if(sc.type==='hook'||sc.type==='cta'){sc._c.querySelectorAll('.head .w').forEach((w,k)=>{const p=back((lt-0.1-k*0.12)/0.3);w.style.transform=`scale(${p})`;w.style.opacity=clamp((lt-0.1-k*0.12)/0.1)})}
+  if(sc.type==='stat'){const v=sc._c.querySelector('.value');const p=back((lt-0.35)/0.4);v.style.transform=`scale(${p})`;v.style.opacity=clamp((lt-0.35)/0.1);
+    const s=sc._c.querySelector('.sub');if(s){s.style.opacity=clamp((lt-0.9)/0.25);s.style.transform=`translateY(${(1-eo((lt-0.9)/0.3))*30}px)`}}
+  if(sc.type==='big'){const v=sc._c.querySelector('.value');const target=parseFloat(fromBn(sc.value).replace(/[^\d.]/g,''))||0;
+    const p=eo((lt-0.25)/Math.min(1.4,sc.dur*0.45));v.textContent=fmt(target*p);
+    const land=lt-0.25-Math.min(1.4,sc.dur*0.45);const sh=land>0&&land<0.35?Math.sin(land*70)*14*(1-land/0.35):0;
+    v.style.transform=`translateX(${sh}px) scale(${land>0&&land<0.25?1.12-0.48*land:1})`;
+    const u=sc._c.querySelector('.unit');if(u)u.style.opacity=clamp((lt-0.5)/0.2)}
+  if(sc.type==='bars'){sc._c.querySelectorAll('.bar').forEach((b,k)=>{const s=0.45+k*0.35;b.style.opacity=clamp((lt-s)/0.15);b.querySelector('.fill').style.transform=`scaleX(${eo((lt-s)/0.6)})`})}
+  if(sc.type==='list'){sc._c.querySelectorAll('.item').forEach((b,k)=>{const s=0.45+k*Math.max(0.35,(sc.voice_dur*0.8)/(sc.items.length));const p=back((lt-s)/0.4);b.style.opacity=clamp((lt-s)/0.12);b.style.transform=`translateX(${(1-p)*-160}px)`})}
+  if(sc.type==='screen'){const im=sc._c.querySelector('.phone img');if(im&&im.naturalHeight){const maxS=im.naturalHeight*(732/im.naturalWidth)-990;const p=eo(clamp((lt-0.6)/(sc.dur-1)));im.style.transform=`translateY(${-Math.max(0,maxS)*p*0.8}px) scale(${1+0.25*Math.sin(p*Math.PI)})`}}
+  if(sc.type==='cta'){const f=sc._c.querySelector('.follow');f.style.transform=`scale(${back((lt-0.6)/0.4)*(1+0.05*Math.sin(t*8))})`}
+  // ক্যাপশন (কারাওকে ধাঁচ)
+  const vt=t-sc.voice_at;let html='';
+  if(vt>=0&&vt<=sc.voice_dur+0.2){const ch=sc._chunks.find(c=>vt<c[c.length-1].e+0.05)||sc._chunks[sc._chunks.length-1];
+    html=ch.map(x=>`<span class="c${vt>=x.s&&vt<x.e?' now':''}">${x.w}</span>`).join(' ')}
+  if(html!==lastCap){cap.innerHTML=html;lastCap=html}
+};
+// ০৪ Storyboard চেক: লেখা জায়গায় না ধরলে নিজে থেকে ছোট করে দেয়
+function fitAll(){TL.scenes.forEach(sc=>{sc._root.style.display='block';sc._c.style.transform='none';
+  const h=sc._c.scrollHeight;const w=Math.max(...[...sc._c.children].map(x=>x.scrollWidth));
+  sc.fit=Math.min(1,1020/h,940/w);sc._root.style.display='none'})}
+window.ready=document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>{fitAll();return TL.scenes.map(s=>+s.fit.toFixed(2))});
+</script></body></html>
