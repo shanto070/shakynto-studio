@@ -35,6 +35,13 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: viral, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
+      - name: Keep a draft video on the viral-preview branch, so it can be watched without a download
+        if: ${{ startsWith(inputs.topic, 'draft') }}
+        run: |
+          f=$(ls videos/*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b viral-preview && cp /tmp/video.mp4 draft.mp4
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add draft.mp4 && git commit -qm "Viral draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" viral-preview
       - if: always()
         run: |
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"

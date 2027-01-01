@@ -198,19 +198,30 @@ PLACE_ART = dict(
     market='a Bangladeshi bazaar: fruit and vegetable stalls under tarpaulin roofs, baskets, hanging bananas',
     rooftop='a Dhaka rooftop: a water tank, potted plants, a clothes line, the city skyline behind')
 LIGHT_ART = dict(day='bright soft daylight', evening='warm golden evening light, orange sky', night='night, warm lamps and blue moonlight')
+def bg_key(sc):
+    """Which painted background a scene uses: its own setting (what the words talk about), else its place."""
+    return (str(sc.get('setting') or sc.get('place')).strip(), sc.get('time', 'day'))
 def painted(plan, d, tall):
-    """Paint every place the story uses; returns {(place, time): skia image}. A place that fails falls back to the drawn one."""
+    """Paint every setting the story uses; returns {(setting or place, time): skia image}. One that fails falls back to the place picture, then to the drawn place."""
     out = {}; w, h = (896, 1088) if tall else (1344, 768); (d / 'bg').mkdir(exist_ok=True)
-    for place, tod in dict.fromkeys((x.get('place'), x.get('time', 'day')) for x in plan['scenes']):
-        if place not in PLACE_ART: continue
-        f = d / 'bg' / f'{place}-{tod}.png'
+    keys = list(dict.fromkeys(bg_key(x) for x in plan['scenes']))
+    if len(keys) > 6:                                   # keep the painting count small: later scenes reuse the nearest earlier setting of the same place
+        keep, last = keys[:6], None
+        for x in plan['scenes']:
+            if bg_key(x) in keep: last = bg_key(x)
+            elif last: x['setting'], x['time'] = last
+        keys = list(dict.fromkeys(bg_key(x) for x in plan['scenes']))
+    for key, tod in keys:
+        art = PLACE_ART.get(key) or (key if len(key) > 20 else None)
+        if not art: continue
+        f = d / 'bg' / f'{abs(hash(key)) % 10**8}-{tod}.png'
         try:
-            S.say(f'পটভূমি আঁকা হচ্ছে: {place}, {tod}')
-            S.picture(f'Empty background plate for a 2D animated film, no people, no animals, no text. {PLACE_ART[place]}. {LIGHT_ART.get(tod, "")}. '
+            S.say(f'পটভূমি আঁকা হচ্ছে: {key[:60]}, {tod}')
+            S.picture(f'Empty background plate for a 2D animated film, no people, no text. Only the animals and objects named here: {art}. {LIGHT_ART.get(tod, "")}. '
                       f'Eye-level wide shot, straight on; the floor or ground fills the bottom {"third" if tall else "fifth"} of the picture, open empty space in the middle.', w, h, f)
             im = S.load(f); im = S.cv2.GaussianBlur(im, (0, 0), 1.1); im = (im.astype(np.float32) * .94 + 6).clip(0, 255).astype(np.uint8)
-            out[(place, tod)] = skia.Image.fromarray(np.dstack([im[:, :, ::-1], np.full(im.shape[:2], 255, np.uint8)]).copy(), colorType=skia.kRGBA_8888_ColorType)
-        except Exception as e: print('Background not painted:', place, tod, e)
+            out[(key, tod)] = skia.Image.fromarray(np.dstack([im[:, :, ::-1], np.full(im.shape[:2], 255, np.uint8)]).copy(), colorType=skia.kRGBA_8888_ColorType)
+        except Exception as e: print('Background not painted:', key[:60], tod, e)
     return out
 
 # ---------- people ----------
@@ -479,7 +490,7 @@ def stage_frame(cv, W, H, plan, sc, t, T, env, cast, bgs=None):
     hw, hh2 = W / 2 / z, H / 2 / z; cx = min(max(cx, hw), Wd - hw); cy = min(max(cy, hh2), H - hh2)
     cv.save(); cv.scale(z, z); cv.translate(-(cx - hw), -(cy - hh2))
     place, tod = sc.get('place'), sc.get('time', 'day')
-    pic = (bgs or {}).get((place, tod))
+    pic = (bgs or {}).get(bg_key(sc)) or (bgs or {}).get((place, tod))
     if pic is not None:
         r = max(Wd / pic.width(), H / pic.height()); pw, ph = pic.width() * r, pic.height() * r
         cv.drawImageRect(pic, skia.Rect((Wd - pw) / 2, H - ph, (Wd + pw) / 2, H), skia.SamplingOptions(skia.FilterMode.kLinear))
@@ -520,7 +531,7 @@ def frames(plan, du, env_at, W, H, cast, bgs=None):
         cv.clear(C('#000000')); stage_frame(cv, W, H, plan, plan['scenes'][i], t, du[i], env_at(start + t), cast, bgs); return surf.makeImageSnapshot().toarray()
     total = sum(max(1, round(q * FPS)) for q in du); c = 0
     for i, q in enumerate(du):
-        n = max(1, round(q * FPS)); same = i and plan['scenes'][i].get('place') == plan['scenes'][i - 1].get('place')
+        n = max(1, round(q * FPS)); same = i and bg_key(plan['scenes'][i]) == bg_key(plan['scenes'][i - 1])
         for k in range(n):
             f = shot(i, k / FPS)
             if i and k < 8 and not same:
@@ -541,8 +552,11 @@ People: gender m or f; age child, young, adult or old; skin light, medium, tan o
 hair_color black, brown, grey or white; outfit shirt, tshirt, suit, school, panjabi, lungi, kameez, saree or dress; top_color and bottom_color as hex colours that suit them; glasses, beard, mustache true or false.
 Rules: one to three people in a scene, never two at the same "at"; the main character is in most scenes; "speaker" is the id (not the name) of the person whose own words are said in that scene, or "narrator";
 choose actions and emotions that show what the words say; use "close" when feelings matter, "wide" when a place is new; keep the same place for scenes that happen in one place.
+"setting": an English description (15 to 30 words) of the background picture for the scene, showing the exact place, season and the objects and animals the words talk about, drawn as part of the background
+(for example "a village courtyard on a foggy winter night, a date palm tree with a clay pot tied under the cut, a red rooster standing on a bamboo fence, a mud house with a tin roof").
+Use the very same setting text for scenes that happen in the same spot, so the story uses at most 5 different settings. No people in the setting, no text.
 Return JSON only: {{"cast": [{{"id": short English id, "name": Bangla name, "gender", "age", "skin", "hair", "hair_color", "outfit", "top_color", "bottom_color", "glasses", "beard", "mustache"}}],
-"scenes": [{{"place", "time", "camera", "fx", "speaker", "people": [{{"id", "at", "action", "emotion", "holds"}}]}}]}} with exactly {n} scenes, in story order.'''
+"scenes": [{{"place", "setting", "time", "camera", "fx", "speaker", "people": [{{"id", "at", "action", "emotion", "holds"}}]}}]}} with exactly {n} scenes, in story order.'''
 def stage(s):
     st = S.ask_json(PLAN.format(story=json.dumps(dict(title=s['title'], scenes=[x['say'] for x in s['scenes']]), ensure_ascii=False), n=len(s['scenes'])), .7)
     cast = {p['id']: look(p) for p in st.get('cast', []) if p.get('id')}
