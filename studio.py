@@ -84,6 +84,49 @@ def own_lessons():
     return ('What our viewers liked most so far (title, views, likes, comments): ' + '; '.join(f"{x['title']} ({x['views']}, {x['likes']}, {x['comments']})" for x in top) +
             '. Least watched: ' + '; '.join(f"{x['title']} ({x['views']})" for x in low) +
             '. Make this new video closer in subject, feeling and opening to the most watched ones and unlike the least watched, without copying any of them.')
+VIRAL_QUERIES = ['bangla shorts', 'বাংলা ফানি ভিডিও', 'bangla cartoon', 'bangla 3d animation', 'বাংলা মোটিভেশনাল ভিডিও', 'কৃষি ভিডিও', 'বাংলা ব্যবসা আইডিয়া', 'ইতিহাস বাংলা', 'বাংলা বিজ্ঞান', 'what if bangla']
+def youtube_viral():
+    """Most viewed Bangla videos of this week from YouTube's own public search pages (sorted by views, uploaded this week), no key needed.
+    The search pages list each video's title, views and length; Shorts and short videos are kept."""
+    out, seen = [], set()
+    def walk(o):
+        if isinstance(o, dict):
+            for k in ('videoRenderer', 'reelItemRenderer', 'shortsLockupViewModel'):
+                if k in o: yield k, o[k]
+            for v in o.values(): yield from walk(v)
+        elif isinstance(o, list):
+            for v in o: yield from walk(v)
+    def text(x):
+        if not isinstance(x, dict): return str(x or '')
+        return x.get('simpleText') or x.get('content') or ''.join(r.get('text', '') for r in x.get('runs', []))
+    def num(t):
+        t = t.replace(',', '').lower(); m = re.search(r'([\d.]+)\s*([kmb]?)', t)
+        return int(float(m.group(1)) * {'': 1, 'k': 1e3, 'm': 1e6, 'b': 1e9}[m.group(2)]) if m else 0
+    for q in VIRAL_QUERIES:
+        try:
+            h = http('https://www.youtube.com/results?' + urllib.parse.urlencode(dict(search_query=q, sp='CAMSBAgDEAE=', hl='en', gl='BD')), {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140 Safari/537.36', 'Accept-Language': 'en'}, None).decode('utf8', 'ignore')
+            i = h.index('var ytInitialData = ') + 20; data, _ = json.JSONDecoder().raw_decode(h[i:])
+        except Exception as e: print('YouTube page could not be read for', q, str(e)[:80]); continue
+        for k, v in walk(data):
+            vid = v.get('videoId') or v.get('entityId', '')
+            if not vid or vid in seen: continue
+            if k == 'videoRenderer':
+                title, views, length = text(v.get('title')), num(text(v.get('viewCountText'))), text(v.get('lengthText'))
+                if length and length.count(':') == 1 and int(length.split(':')[0]) >= 4: continue          # keep short videos only
+            elif k == 'reelItemRenderer': title, views = text(v.get('headline')), num(text(v.get('viewCountText')))
+            else: title, views = text(v.get('overlayMetadata', {}).get('primaryText')), num(text(v.get('overlayMetadata', {}).get('secondaryText')))
+            if title and views: seen.add(vid); out.append(dict(title=title[:120], views=views, search=q, tags=re.findall(r'#(\w+)', title)))
+    out.sort(key=lambda x: -x['views'])
+    if out: say(f'ইউটিউবে এ সপ্তাহের ভাইরাল বাংলা ভিডিও পড়া হলো: {len(out)}টা, সবচেয়ে বেশি: ' + ' | '.join(f"{x['title'][:40]} ({x['views']:,})" for x in out[:3]))
+    return out
+def google_trends():
+    """Today's top Google searches in Bangladesh, from Google Trends' public daily list."""
+    try:
+        x = http('https://trends.google.com/trending/rss?geo=BD', {'User-Agent': 'Mozilla/5.0'}, None).decode('utf8', 'ignore')
+        t = [re.sub(r'<!\[CDATA\[|\]\]>', '', m).strip() for m in re.findall(r'<item>\s*<title>(.*?)</title>', x, re.S)]
+        if t: say('আজ বাংলাদেশে গুগলে সবচেয়ে বেশি খোঁজা: ' + ', '.join(t[:6]))
+        return t
+    except Exception as e: print('Google Trends could not be read:', str(e)[:100]); return []
 TRENDS = {}
 def searched(q, heat):
     """Ask Gemini with a Google web search; if the free plan does not allow search, ask the same question without it."""
@@ -96,23 +139,27 @@ def trends():
     """What is going viral right now among Bangla short videos on Facebook and YouTube: subjects, opening hooks, formats and hashtags. Read once a run.
     Sources: the most viewed recent Bangla Shorts from the YouTube Data API (if the key allows it), and a Gemini web search of this week's viral Reels and Shorts in Bangladesh."""
     if TRENDS: return TRENDS
-    yt = []
+    yt = youtube_viral(); gt = google_trends()
     try:
+        if yt: raise StopIteration        # the public YouTube pages already gave real numbers; the API below is only a second way
         after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ'); key = settings().get('yt_key') or settings()['gemini_key']
         ids = [x['id']['videoId'] for x in json.loads(http('https://www.googleapis.com/youtube/v3/search?' + urllib.parse.urlencode(dict(part='snippet', type='video', videoDuration='short', order='viewCount', regionCode='BD', relevanceLanguage='bn', publishedAfter=after, maxResults=25, key=key)), {}, None)).get('items', [])]
         if ids:
             for it in json.loads(http('https://www.googleapis.com/youtube/v3/videos?' + urllib.parse.urlencode(dict(part='snippet,statistics', id=','.join(ids), key=key)), {}, None)).get('items', []):
                 yt.append(dict(title=it['snippet']['title'], views=int(it['statistics'].get('viewCount', 0)), tags=it['snippet'].get('tags', [])[:8]))
             yt.sort(key=lambda x: -x['views']); say('ইউটিউবে এ সপ্তাহের সবচেয়ে বেশি দেখা বাংলা শর্টস পাওয়া গেছে: ' + str(len(yt)))
+    except StopIteration: pass
     except Exception as e: print('YouTube trends could not be read:', str(e)[:150])
     q = (f'Search the web for what kinds of short videos are going viral THIS WEEK (date {datetime.date.today().isoformat()}) on Facebook Reels and YouTube Shorts in Bangladesh, in Bangla: '
          'subjects, the first line or moment that hooks people, formats (story, explainer, what-if, facts, funny), length, and the hashtags those videos use. '
-         + (f'Here are this week\'s most viewed Bangla Shorts on YouTube with views and tags: {json.dumps(yt[:15], ensure_ascii=False)}. ' if yt else '') +
+         + (f'Here are this week\'s most viewed Bangla short videos on YouTube, real data with views: {json.dumps(yt[:30], ensure_ascii=False)}. Base your answer mainly on these. ' if yt else '')
+         + (f'And today\'s top Google searches in Bangladesh (what people talk about): {json.dumps(gt[:15], ensure_ascii=False)}. ' if gt else '') +
          'Return JSON only: {"subjects": 8 short English phrases, "hooks": 6 example opening lines in Bangla written in that style (new, not copied), "formats": 4 short English phrases, '
          '"hashtags": 15 hashtags without # that such viral videos use, Bangla and English, no brand or person names, "avoid": 3 short English phrases about what does not work}')
     try: TRENDS.update(searched(q, .7))
     except Exception as e: print('Trend search could not be done:', str(e)[:150])
-    if yt: TRENDS.setdefault('hashtags', []); TRENDS['hashtags'] += [g for x in yt[:10] for g in x['tags'][:3]]
+    if yt: TRENDS.setdefault('hashtags', []); TRENDS['hashtags'] += [g for x in yt[:10] for g in x.get('tags', [])[:3]]
+    TRENDS['top'] = yt[:30]; TRENDS['searches'] = gt[:15]
     if TRENDS: say('এখনকার ভাইরাল ধরন: ' + ', '.join(TRENDS.get('subjects', [])[:4]))
     TRENDS.setdefault('_', True); return TRENDS
 def lessons():
