@@ -11,6 +11,10 @@ on:
       topic:
         description: "রেডি স্ক্রিপ্টের id, যেমন tea-stall-profit (ফাঁকা = Gemini নতুন লিখবে)"
         default: ""
+      auto:
+        description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই: দিনে ৩টা)"
+        type: boolean
+        default: false
       where:
         description: "কোথায় পোস্ট"
         type: choice
@@ -32,7 +36,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 pyyaml playwright edge-tts espeakng-loader && python -m playwright install --with-deps chromium
-      - run: python autoedit.py ${{ (github.event_name == 'schedule' || inputs.publish) && '--post' || '--draft' }}
+      - run: python autoedit.py ${{ (github.event_name == 'schedule' || inputs.publish || inputs.auto) && '--post' || '--draft' }}
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
@@ -42,13 +46,13 @@ jobs:
           TOPIC_ID: ${{ inputs.topic }}
           CATEGORY: ${{ inputs.category }}
           WHERE: ${{ inputs.where || 'both' }}
-          DAILY_MAX: ${{ github.event_name == 'schedule' && '3' || '' }}
+          DAILY_MAX: ${{ (github.event_name == 'schedule' || inputs.auto) && '3' || '' }}
           SLOTS: "17,18,19"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: autoedit, path: "videos/autoedit-*/video.mp4", retention-days: 5, if-no-files-found: ignore }
       - name: Keep the draft video on the autoedit-preview branch, so it can be watched without a download
-        if: ${{ github.event_name != 'schedule' && !inputs.publish }}
+        if: ${{ github.event_name != 'schedule' && !inputs.publish && !inputs.auto }}
         run: |
           f=$(ls videos/autoedit-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
           cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b autoedit-preview && cp /tmp/video.mp4 draft.mp4

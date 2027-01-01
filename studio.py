@@ -321,6 +321,14 @@ def voice(s, d):
         out.append(a); s['voice_parts'].append([len(p1), len(a)])
     v = np.concatenate(out); write_wav(p, v); return v
 def speak(text, p, c):
+    try: return speak_gemini(text, p, c)
+    except RuntimeError as e:                  # Gemini এর ফ্রি সীমা শেষ হলে Microsoft এর ছেলের বাংলা কণ্ঠ, যাতে ভিডিও থেমে না যায়
+        say('Gemini কণ্ঠ পাওয়া যায়নি, Microsoft এর কণ্ঠে বানানো হচ্ছে: ' + str(e)[:80])
+        import asyncio, edge_tts
+        mp3 = Path(str(p) + '.mp3')
+        asyncio.run(edge_tts.Communicate(text, 'bn-BD-PradeepNeural', rate='+5%').save(str(mp3)))
+        subprocess.run([FF, '-y', '-loglevel', 'error', '-i', str(mp3), '-ac', '1', '-ar', '24000', str(p)], check=True); mp3.unlink()
+def speak_gemini(text, p, c):
     try:
         r = gemini('interactions', dict(model=c['voice_model'], input=[dict(type='user_input', content=[dict(type='text', text=text)])],
             response_format=dict(type='audio'), generation_config=dict(speech_config=[dict(voice=c['voice'])])))

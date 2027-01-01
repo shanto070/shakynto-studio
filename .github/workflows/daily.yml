@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 ${{ inputs.cartoon && 'skia-python==144.1' || '' }}
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts ${{ inputs.cartoon && 'skia-python==144.1' || '' }}
       - if: ${{ !inputs.cartoon }}
         run: python studio.py ${{ inputs.check_facebook && '--fb-check' || (inputs.facebook_now && '--facebook-now' || '--daily') }}
         env:
