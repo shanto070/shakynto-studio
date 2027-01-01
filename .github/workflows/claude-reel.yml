@@ -16,6 +16,9 @@ on:
         description: "আগে Gemini দিয়ে নতুন একটা পর্ব লেখাবে"
         type: boolean
         default: false
+      where:
+        description: "কোথায় পোস্ট: both / youtube / facebook"
+        default: "both"
       auto:
         description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই: দিনে ১টা নতুন পর্ব লিখে পোস্ট)"
         type: boolean
@@ -63,6 +66,7 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
           EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
+          WHERE: ${{ inputs.where || 'both' }}
       - name: Keep a draft on the claude-reel-preview branch
         if: ${{ github.event_name != 'schedule' && !inputs.auto && inputs.draft }}
         run: |

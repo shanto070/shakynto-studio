@@ -90,10 +90,12 @@ def main():
                                                          'tags': ', '.join([t.lstrip('#') for t in tags] + ['Shakynto', '3D Animation Bangla'])}}
     now = datetime.datetime.now(datetime.timezone.utc)
     x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' ' + MARK, title=e['title'], video='')
+    where = os.environ.get('WHERE') or 'both'      # both | youtube | facebook
     try:
-        if S.settings().get('yt'): x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+        if where != 'facebook' and S.settings().get('yt'): x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
     except Exception as ex: print('YouTube problem:', ex)
-    try: x['fb'] = S.facebook(d, s, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
+    try:
+        if where != 'youtube': x['fb'] = S.facebook(d, s, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
     except Exception as ex: print('Facebook problem:', ex)
     S.LOG.write_text(json.dumps(titles() + [x], ensure_ascii=False, indent=1), 'utf8'); print('Posted:', x)
 
