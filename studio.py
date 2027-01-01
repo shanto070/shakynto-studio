@@ -74,8 +74,8 @@ def performance():
         if x.get('video') in yt: a, b, k = yt[x['video']]; v += a; l += b; c += k
         out.append(dict(title=x['title'], kind=x['day'].split(' ', 1)[-1], views=v, likes=l, comments=c, score=v + 5 * l + 10 * c))
     return out
-def lessons():
-    """A short note for the story writer: what our viewers liked most and least so far."""
+def own_lessons():
+    """What our own viewers liked most and least so far."""
     try: p = [x for x in performance() if x['views'] or x['likes']]
     except Exception as e: print('Numbers could not be read:', str(e)[:150]); return ''
     if len(p) < 3: return ''
@@ -84,6 +84,40 @@ def lessons():
     return ('What our viewers liked most so far (title, views, likes, comments): ' + '; '.join(f"{x['title']} ({x['views']}, {x['likes']}, {x['comments']})" for x in top) +
             '. Least watched: ' + '; '.join(f"{x['title']} ({x['views']})" for x in low) +
             '. Make this new video closer in subject, feeling and opening to the most watched ones and unlike the least watched, without copying any of them.')
+TRENDS = {}
+def trends():
+    """What is going viral right now among Bangla short videos on Facebook and YouTube: subjects, opening hooks, formats and hashtags. Read once a run.
+    Sources: the most viewed recent Bangla Shorts from the YouTube Data API (if the key allows it), and a Gemini web search of this week's viral Reels and Shorts in Bangladesh."""
+    if TRENDS: return TRENDS
+    yt = []
+    try:
+        after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ'); key = settings().get('yt_key') or settings()['gemini_key']
+        ids = [x['id']['videoId'] for x in json.loads(http('https://www.googleapis.com/youtube/v3/search?' + urllib.parse.urlencode(dict(part='snippet', type='video', videoDuration='short', order='viewCount', regionCode='BD', relevanceLanguage='bn', publishedAfter=after, maxResults=25, key=key)), {}, None)).get('items', [])]
+        if ids:
+            for it in json.loads(http('https://www.googleapis.com/youtube/v3/videos?' + urllib.parse.urlencode(dict(part='snippet,statistics', id=','.join(ids), key=key)), {}, None)).get('items', []):
+                yt.append(dict(title=it['snippet']['title'], views=int(it['statistics'].get('viewCount', 0)), tags=it['snippet'].get('tags', [])[:8]))
+            yt.sort(key=lambda x: -x['views']); say('ইউটিউবে এ সপ্তাহের সবচেয়ে বেশি দেখা বাংলা শর্টস পাওয়া গেছে: ' + str(len(yt)))
+    except Exception as e: print('YouTube trends could not be read:', str(e)[:150])
+    q = (f'Search the web for what kinds of short videos are going viral THIS WEEK (date {datetime.date.today().isoformat()}) on Facebook Reels and YouTube Shorts in Bangladesh, in Bangla: '
+         'subjects, the first line or moment that hooks people, formats (story, explainer, what-if, facts, funny), length, and the hashtags those videos use. '
+         + (f'Here are this week\'s most viewed Bangla Shorts on YouTube with views and tags: {json.dumps(yt[:15], ensure_ascii=False)}. ' if yt else '') +
+         'Return JSON only: {"subjects": 8 short English phrases, "hooks": 6 example opening lines in Bangla written in that style (new, not copied), "formats": 4 short English phrases, '
+         '"hashtags": 15 hashtags without # that such viral videos use, Bangla and English, no brand or person names, "avoid": 3 short English phrases about what does not work}')
+    try:
+        r = gemini(f'models/{settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': q}]}], 'tools': [{'google_search': {}}], 'generationConfig': {'temperature': .7}})
+        t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts']); TRENDS.update(json.loads(t[t.index('{'):t.rindex('}') + 1]))
+    except Exception as e: print('Trend search could not be done:', str(e)[:150])
+    if yt: TRENDS.setdefault('hashtags', []); TRENDS['hashtags'] += [g for x in yt[:10] for g in x['tags'][:3]]
+    if TRENDS: say('এখনকার ভাইরাল ধরন: ' + ', '.join(TRENDS.get('subjects', [])[:4]))
+    TRENDS.setdefault('_', True); return TRENDS
+def lessons():
+    """A short note for the story writer: what goes viral right now among Bangla shorts, and what our own viewers liked."""
+    t = trends(); note = ''
+    if t.get('subjects'):
+        note = ('What is going viral right now in Bangla Facebook Reels and YouTube Shorts. Subjects: ' + '; '.join(t.get('subjects', [])) + '. Formats: ' + '; '.join(t.get('formats', [])) +
+                '. Openings in that style (write a new one of your own, never copy): ' + ' | '.join(t.get('hooks', [])) + '. Does not work: ' + '; '.join(t.get('avoid', [])) +
+                '. Use a subject and an opening close to these trends, while the story, characters and words stay completely original. Put some of these in "tags": ' + ', '.join(t.get('hashtags', [])[:15]) + '. ')
+    return note + own_lessons()
 def write_story(topic, note, fmt, minutes=1):
     if fmt == 'long' and minutes >= 4: return write_long(topic, note, minutes)
     old = titles(); n = '7 to 9' if fmt == 'short' else '22 to 28'; LESSONS.setdefault('text', lessons())
@@ -413,7 +447,7 @@ def seo(s, d):
         x = str(x).replace('#', '').replace(',', ' ').strip()
         if x and n + len(x) + 3 < 480: tags.append(x); n += len(x) + 3
     hl, seen = [], set()                     # the story's own tags first (YouTube shows three above the title), then the channel's own
-    for x in tags[:12] + ['Shakynto', 'BanglaStory', 'BanglaAnime'] + (['Shorts'] if s.get('format') == 'short' else []):
+    for x in tags[:10] + [str(h) for h in TRENDS.get('hashtags', [])[:5]] + ['Shakynto', 'BanglaStory', 'BanglaAnime'] + (['Shorts'] if s.get('format') == 'short' else []):
         h = re.sub(r"[\s#,.!?'\"()\-–:;।]+", '', x)
         if h and h.lower() not in seen: seen.add(h.lower()); hl.append('#' + h)
     hs = ' '.join(hl[:15]); s['yt'] = dict(title=s['title'][:98], description=f'{s.get("description", "")}\n\nগল্প ও ভিডিও: Shakynto\n{hs}', tags=', '.join(tags))
