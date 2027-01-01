@@ -49,6 +49,6 @@ def run(category=None, topic=None, publish=True):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--category"); ap.add_argument("--topic"); ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--category"); ap.add_argument("--topic"); ap.add_argument("--draft", action="store_true"); ap.add_argument("--post", action="store_true")
     a = ap.parse_args()
     run(a.category or os.environ.get("CATEGORY") or None, a.topic or os.environ.get("TOPIC_ID") or None, not a.draft)

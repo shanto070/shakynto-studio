@@ -42,7 +42,7 @@ presenter:
   enabled: false
 
 voice:
-  engine: gemini           # gemini (Studio এর কণ্ঠ) | edge (Microsoft নিউরাল বাংলা) | espeak (অফলাইন, রোবটিক)
+  engine: edge             # edge (Microsoft নিউরাল বাংলা, ফ্রি, সীমা নেই) | gemini (Studio এর কণ্ঠ; ফ্রি সীমা দিনে ~১০ বার, Studio র ভাগে লাগে) | espeak
   gemini_voice: Puck       # ছেলের প্রাণবন্ত কণ্ঠ। অন্য ছেলের কণ্ঠ: Charon (শান্ত), Fenrir (উত্তেজিত), Orus (দৃঢ়)
   edge_voice: bn-BD-PradeepNeural   # Microsoft এর ছেলের বাংলা কণ্ঠ
   rate: "+8%"
