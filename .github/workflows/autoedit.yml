@@ -1,6 +1,7 @@
 name: AutoEdit videos
 on:
-  # সময়সূচি পরে চালু হবে, আগে কণ্ঠ শুনে দেখা হচ্ছে
+  schedule:
+    - cron: "23 11-15 * * *" # ঢাকায় বিকাল ৫:২৩ থেকে রাত ৯:২৩ পর্যন্ত প্রতি ঘণ্টায় দেখে; দিনে ৩টা, ৫টা, ৬টা আর ৭টার পরে একটা করে
   workflow_dispatch:
     inputs:
       publish:
@@ -10,6 +11,11 @@ on:
       topic:
         description: "রেডি স্ক্রিপ্টের id, যেমন tea-stall-profit (ফাঁকা = Gemini নতুন লিখবে)"
         default: ""
+      where:
+        description: "কোথায় পোস্ট"
+        type: choice
+        options: ["both", "facebook", "youtube"]
+        default: "both"
       category:
         description: "business / farming / history / motivation / whatif (ফাঁকা = র‍্যান্ডম)"
         default: ""
@@ -26,7 +32,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 pyyaml playwright edge-tts espeakng-loader && python -m playwright install --with-deps chromium
-      - run: python autoedit.py ${{ inputs.publish && '' || '--draft' }}
+      - run: python autoedit.py ${{ (github.event_name == 'schedule' || inputs.publish) && '' || '--draft' }}
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
@@ -35,11 +41,14 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TOPIC_ID: ${{ inputs.topic }}
           CATEGORY: ${{ inputs.category }}
+          WHERE: ${{ inputs.where || 'both' }}
+          DAILY_MAX: ${{ github.event_name == 'schedule' && '3' || '' }}
+          SLOTS: "17,18,19"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: autoedit, path: "videos/autoedit-*/video.mp4", retention-days: 5, if-no-files-found: ignore }
       - name: Keep the draft video on the autoedit-preview branch, so it can be watched without a download
-        if: ${{ !inputs.publish }}
+        if: ${{ github.event_name != 'schedule' && !inputs.publish }}
         run: |
           f=$(ls videos/autoedit-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
           cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b autoedit-preview && cp /tmp/video.mp4 draft.mp4

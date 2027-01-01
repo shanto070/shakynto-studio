@@ -18,10 +18,12 @@ def publish(video, thumb, script, cfg, mark=" autoedit"):
     now = datetime.datetime.now(datetime.timezone.utc); dhaka = now + datetime.timedelta(hours=6)
     at = (now + datetime.timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
     res = dict(day=dhaka.date().isoformat() + mark, title=script["title"], video="")
-    if cfg["publish"].get("youtube") and S.settings().get("yt"):
+    import os
+    where = os.environ.get("WHERE", "both")
+    if where in ("both", "youtube") and cfg["publish"].get("youtube") and S.settings().get("yt"):
         try: res["video"] = S.upload(d, s, at)
         except Exception as e: print("YouTube problem:", e)
-    if cfg["publish"].get("facebook"):
+    if where in ("both", "facebook") and cfg["publish"].get("facebook"):
         try:
             fb = S.facebook(d, s, now.strftime("%Y-%m-%dT%H:%M:%SZ"), now=True)
             if fb: res["fb"] = fb
