@@ -24,6 +24,7 @@ jobs:
             gh api -X POST repos/$R/actions/workflows/viral.yml/dispatches -f ref=main -f 'inputs[topic]=auto' || true
             gh api -X POST repos/$R/actions/workflows/autoedit.yml/dispatches -f ref=main -F 'inputs[auto]=true' || true
             gh api -X POST repos/$R/actions/workflows/cartoon.yml/dispatches -f ref=main || true
+            gh api -X POST repos/$R/actions/workflows/claude-reel.yml/dispatches -f ref=main -F 'inputs[auto]=true' -F 'inputs[draft]=false' || true
             sleep 1200
           done
       - if: always()
