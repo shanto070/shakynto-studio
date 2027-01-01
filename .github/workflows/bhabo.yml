@@ -1,0 +1,85 @@
+name: Bhabo To Jodi
+# "ভাবো তো যদি" পেজের জন্য দিনে ১টা Zach D. Films ধাঁচের 3D ভিডিও, রাত ৮টার পরে।
+on:
+  schedule:
+    - cron: "17 14-17 * * *"   # ঢাকায় রাত ৮:১৭ থেকে ১১:১৭, প্রতি ঘণ্টায় দেখে; দিনের ভিডিও হয়ে গেলে সাথে সাথে থামে
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "শুধু বানাবে, পোস্ট করবে না (bhabo-preview ব্রাঞ্চে থাকবে)"
+        type: boolean
+        default: true
+      new:
+        description: "আগে Gemini দিয়ে নতুন পর্ব লেখাবে"
+        type: boolean
+        default: false
+      episode:
+        description: "পর্বের id (ফাঁকা = পরের না-পোস্ট-হওয়া পর্ব)"
+        default: ""
+      auto:
+        description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && 'bhabo-draft' || 'bhabo' }}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is today's video still due?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
+          python3 -c "
+          import json, datetime
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
+          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' bhabo' and x.get('fb'))
+          print('go=' + ('yes' if now.hour >= 20 and done < 1 else 'no'))" >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts espeakng-loader
+          cd zachd/engine && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Gemini writes a new episode (when none is waiting)
+        id: write
+        if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule' || inputs.auto) }}
+        run: |
+          python3 - <<'PY' > /tmp/waiting
+          import json, pathlib
+          done = {x.get('title') for x in json.load(open('titles.json')) if str(x.get('day','')).endswith('bhabo')}
+          eps = [json.load(open(p))['title'] for p in pathlib.Path('zachd/episodes').glob('*/episode.json')]
+          print(sum(1 for t in eps if t not in done))
+          PY
+          if [ "${{ inputs.new }}" != "true" ] && [ "$(cat /tmp/waiting)" != "0" ]; then echo "An episode is already waiting"; exit 0; fi
+          python zachd/write.py
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add zachd/episodes && git commit -qm "Bhabo To Jodi: new episode" && (git pull -q --rebase origin main; git push -q origin HEAD:main) || true
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: python zachd/make.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          BHABO_PAGE_ID: ${{ secrets.BHABO_PAGE_ID }}
+          BHABO_PAGE_TOKEN: ${{ secrets.BHABO_PAGE_TOKEN }}
+          DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
+          EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
+      - name: Keep a draft on the bhabo-preview branch
+        if: ${{ github.event_name != 'schedule' && !inputs.auto && inputs.draft }}
+        run: |
+          f=$(ls videos/bhabo-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b bhabo-preview && cp /tmp/video.mp4 draft.mp4
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add draft.mp4 && git commit -qm "Bhabo draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bhabo-preview
+      - if: ${{ always() && steps.due.outputs.go == 'yes' && (github.event_name == 'schedule' || inputs.auto || !inputs.draft) }}
+        run: bash .github/save_titles.sh "Remember today's Bhabo To Jodi video"
