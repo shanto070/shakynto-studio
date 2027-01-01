@@ -1,6 +1,7 @@
-name: Instagram vibe reel
-# @shakynto Instagram-এর নিজের রিল: নিজস্ব কার্টুন চরিত্র, নিজের বানানো পাঞ্জাবি/ভাংড়া ধাঁচের বিট, স্ক্রিনে একটা মজার বাংলা লাইন।
-# দিনে ২টা: সকাল ৮টা আর সন্ধ্যা ৭টার পরে (Muse গাইড মতো সকাল ৮টায় প্রথমটা)। Facebook-এ যায় না।
+name: Instagram reel
+# @shakynto Instagram-এর নিজের রিল, Muse Daily Reel System মতো: ওয়েবে গবেষণা (ভাইরাল রিলের ধরন, শুধু প্যাটার্ন), নতুন স্ক্রিপ্ট
+# (হুক, সমস্যা, টুইস্ট, CTA), বাংলা ভয়েস, শব্দে শব্দে ক্যাপশন, 3D কার্টুন, সাউন্ড, ফ্রেম চেক, তারপর কভার + ক্যাপশন + ৫ হ্যাশট্যাগ দিয়ে পোস্ট।
+# লেখা ব্যর্থ হলে ব্যাকআপ: নাচের মজার রিল। দিনে ২টা: সকাল ৮টা আর সন্ধ্যা ৭টার পরে। Facebook-এ যায় না।
 on:
   schedule:
     - cron: "7 2,3 * * *"      # ঢাকায় সকাল ৮:০৭, ব্যাকআপ ৯:০৭
@@ -17,7 +18,7 @@ concurrency: ig-vibe
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Is this reel still due?
@@ -27,7 +28,7 @@ jobs:
           python3 -c "
           import json, datetime
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
-          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' igvibe' and x.get('ig'))
+          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') in (now.date().isoformat() + ' igvibe', now.date().isoformat() + ' igmuse') and x.get('ig'))
           want = 1 if now.hour < 19 else 2
           print('go=' + ('yes' if done < want else 'no'))" >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
@@ -40,9 +41,34 @@ jobs:
       - if: ${{ steps.due.outputs.go == 'yes' }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
+          pip install -q numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts espeakng-loader
           cd zachd/engine && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
-      - if: ${{ steps.due.outputs.go == 'yes' }}
+      - name: Research + script + 3D shots (Gemini)
+        id: write
+        if: ${{ steps.due.outputs.go == 'yes' }}
+        continue-on-error: true
+        run: |
+          python zachd/write.py
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add zachd/episodes && git commit -qm "Instagram: new reel episode" && for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 7; done || true
+        env:
+          PROFILE: ig
+          SECONDS_LONG: "30"
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+      - name: Make and post the reel
+        if: ${{ steps.due.outputs.go == 'yes' && steps.write.outputs.episode != '' }}
+        run: |
+          sed -i 's#>ভাবো তো যদি</div>#>@shakynto</div>#' zachd/engine/index.html
+          python zachd/make.py
+        env:
+          TARGET: ig
+          EPISODE: ${{ steps.write.outputs.episode }}
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          DRAFT: ${{ (github.event_name != 'schedule' && inputs.draft) && '1' || '' }}
+      - name: Backup, the dance reel (when writing failed)
+        if: ${{ steps.due.outputs.go == 'yes' && steps.write.outputs.episode == '' }}
         run: python zachd/vibe/make.py
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
@@ -52,7 +78,7 @@ jobs:
       - name: Keep a draft on the ig-preview branch
         if: ${{ github.event_name != 'schedule' && inputs.draft }}
         run: |
-          f=$(ls videos/igvibe-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          f=$(ls -t videos/*/video.mp4 | head -1); [ -n "$f" ] || exit 0
           cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b ig-preview && cp /tmp/video.mp4 draft.mp4
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add draft.mp4 && git commit -qm "IG draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ig-preview

@@ -25,6 +25,7 @@ def pick():
     done = {x.get('title') for x in titles() if ' bhabo' in str(x.get('day', ''))}
     for d in sorted((HERE / 'episodes').iterdir(), key=lambda p: p.stat().st_mtime):
         e = json.loads((d / 'episode.json').read_text('utf8'))
+        if not want and (e.get('kind') == 'ig') != (os.environ.get('TARGET') == 'ig'): continue   # Instagram episodes only for Instagram
         if (want and e['id'] == want) or (not want and e['title'] not in done):
             return d, e
     return None, None
@@ -107,6 +108,7 @@ def main():
 
 
 def post(e, d):
+    if os.environ.get('TARGET') == 'ig': return post_ig(e, d)
     if not os.environ.get('BHABO_PAGE_TOKEN'): return print('No BHABO_PAGE_TOKEN secret yet, so not posting.')
     os.environ['SHAKYNTO_FB'] = json.dumps({'page': os.environ['BHABO_PAGE_ID'], 'token': os.environ['BHABO_PAGE_TOKEN']})
     import studio as S
@@ -115,6 +117,18 @@ def post(e, d):
     x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' ' + MARK, title=e['title'], video='')
     try: x['fb'] = S.facebook(d, s, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
     except Exception as ex: print('Facebook problem:', ex)
+    LOG.write_text(json.dumps(titles() + [x], ensure_ascii=False, indent=1), 'utf8'); print('Posted:', x)
+
+
+def post_ig(e, d):
+    """@shakynto Instagram (linked to the Shakynto Facebook Page): the Reel with its cover frame, caption, 5 hashtags."""
+    import studio as S
+    tags = ' '.join((e.get('hashtags') or [])[:5])
+    cap = f"{e['title']}\n\n{e.get('teaser', '')}\n\n{e.get('cta', 'কমেন্টে তোমার মতামত লেখো, আর ফলো করো @shakynto')}\n\n{tags}"
+    c = S.fb_settings(); ig = S.instagram(c['page'], c['token'], '', cap, d / 'video.mp4', thumb_ms=int(e.get('cover_ms', 1200)))
+    if not ig: raise SystemExit('Instagram post failed')
+    now = datetime.datetime.now(datetime.timezone.utc)
+    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' igmuse', title=e['title'], video='', fb='', ig=ig)
     LOG.write_text(json.dumps(titles() + [x], ensure_ascii=False, indent=1), 'utf8'); print('Posted:', x)
 
 

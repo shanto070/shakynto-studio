@@ -64,6 +64,63 @@ Keep the same idea and lines. Return the two fenced blocks (```json then ```js),
 {code}
 ```'''
 
+# ---------- @shakynto Instagram (Muse daily reel system) ----------
+NICHE = 'funny, relatable and surprising everyday Bangladeshi life told with a 3D cartoon character (family, school, exams, jobs, food, bus, rickshaw, load-shedding, Eid, friends), plus one surprising fact or twist'
+RESEARCH = """You are the research step of a daily Instagram reel system for @shakynto (Bangladesh, Bangla). Niche: {niche}.
+Search the web for what people in this niche watched, asked, searched or shared in the last 30 days (Instagram/Facebook reels, YouTube Shorts titles, news, Reddit, Google).
+List up to 30 viral reel ideas with: link, topic, the hook of the first 3 seconds, why it went viral. If a number is not available write "not in the data", never invent numbers.
+Then: the 5 best as reference for PATTERN ONLY (hook pattern, structure, pacing, CTA), never to copy lines.
+End with 7 new topic ideas for @shakynto in Bangla, each with a hook under 10 words. Do not repeat: {old}."""
+IG_SPEC = """You write ONE new Instagram Reel for @shakynto: a {secs} second vertical 3D cartoon, made with the three.js engine below. Niche: {niche}.
+Research (patterns only; NEVER copy anyone's lines or video):
+{research}
+
+Pick the strongest NEW topic from the research (not any of: {old}). Script in natural spoken Bangla, like friends talk, short lines:
+- 0-1.5s HOOK: a result or a conflict, max 7-9 words, no greeting, no name first.
+- 1.5-3s the stakes or the real catch (a real question, no fake suspense).
+- 3-6s proof / demo on screen, then a new fact or visual change every 3-4 seconds.
+- a TWIST (the surprising part people save), then the result.
+- last line: CTA with ONE job: "কমেন্টে লেখো <one word>, আর ফলো করো শাকিন্তো।"
+Score your hook /5 (conflict or result? number/free/deadline? personal? visual action? curiosity gap?) and rewrite it if under 4.
+{nlines} lines, each one or two short sentences (about 2.3 Bangla words a second in total). Facts must be correct; nothing harmful, no politics, religion or insults, no real people.
+
+Engine (use only what exists). Import everything from './bkit.js' exactly like the example below does:
+- person({{shirt, pants, skin, hair}}) -> a cartoon person (root, setPose, setMouth); pose(h, t, a, b, k, {{talk, look}}) blends named poses: stand shrug point armsUp crouch jump run1 run2 fall sit scared; runCycle(h, t).
+- props: bus(color) car(color) tree(h,seed) building(w,h,d,color,seed) water(size,color) ship(color) earth(r) earthCut(r) box/cyl/ball/group(...) mat(color,{{rough,metal,emissive,ei,opacity}}) glow(color,opacity)
+- effects: forceArrow(color,len,w) + aim(obj, from, dir), lightning(a,b,seed,width), splash(), sparks(n,opts), glowSprite(color,size)
+- stage: makeStage() then skyLook(scene, 'day'|'dusk'|'night'|'storm'|'sea'), floor(scene,color,size), road(scene,len), noGround(scene)
+- camera: cam(fov), place(c,pos,look), orbit(c,center,radius,angle,height,t), push(c,t,T,from,to,look,lookTo), dofAt(c,point), shake(t,amp)
+- You MAY add small props at the top of shots.js built from three.js geometries (no textures, no files).
+- A shot is function sN({{ makeStage }}) returning {{ scene, camera, update(t) }}; update(t) must depend only on t (time inside the shot).
+- Export DURATION, CAPTIONS = [], FADES = [] (or one short dip), SHOTS = [{{start, end, build}}]. A new shot every 2-4 seconds.
+- 9:16 frame is narrow (fov 40 is about 23 degrees wide): keep the subject centred and the camera far enough (people ~1.8 m tall: 4-7 m away for full body; a bus 9 m long: 14+ m). Keep faces and key props out of the top 250px and the bottom 385px.
+
+The engine's working example (Claude wrote it; copy its structure and camera distances):
+```js
+{example}
+```
+
+Return exactly two fenced blocks, nothing else:
+1) ```json {{"id": "english-slug", "kind": "ig", "title": "Bangla hook title under 60 characters with one emoji", "teaser": "one Bangla line for the caption",
+"cta": "the CTA line", "cover_ms": millisecond of the most eye-catching moment in the first 3 seconds,
+"hashtags": [exactly 5 hashtags, mix of Bangla and English, niche-specific],
+"lines": [{{"say": "Bangla line", "key": "1-2 important words copied from say", "start": story second where its shots begin, "end": story second where they end}}]}} ```
+   The lines must cover 0 to DURATION in order without gaps, and match the SHOTS.
+2) ```js the complete new shots.js ```"""
+
+
+def research():
+    """Web research with Google Search (Gemini grounding). Returns the notes and the source links."""
+    body = {'contents': [{'parts': [{'text': RESEARCH.format(niche=NICHE, old=S.titles())}]}], 'tools': [{'google_search': {}}],
+            'generationConfig': {'temperature': .6}}
+    try:
+        r = S.gemini(f'models/{S.settings()["text_model"]}:generateContent', body)
+        c = r['candidates'][0]; t = ''.join(x.get('text', '') for x in c['content']['parts'])
+        links = [g.get('web', {}).get('uri', '') for g in c.get('groundingMetadata', {}).get('groundingChunks', [])][:30]
+        return t[:9000], links
+    except Exception as e:
+        print('Research failed, writing without it:', str(e)[:200]); return 'not in the data', []
+
 
 def gem(parts, json_out=False, think='high'):
     cfg = {'temperature': .7, 'thinkingConfig': {'thinkingLevel': think}}
@@ -108,7 +165,15 @@ def main():
             'noon1': 'everyday Bangladeshi things (rickshaw, pressure cooker, fan, tubewell)', 'noon2': 'machines, vehicles or engineering'}.get(os.environ.get('SLOT', ''))
     if area: secs_note = f' Other episodes are being written at the same time, so this one MUST be about {area}.'
     else: secs_note = ''
-    ep, code = split(gem([{'text': secs_note + SPEC.format(ideas=IDEAS, old=S.titles(), example=ex, secs=f'{secs - 5} to {secs + 5}', nlines=f'{max(5, secs // 6)} to {max(7, secs // 5)}')}]))
+    if os.environ.get('PROFILE') == 'ig':
+        notes, links = research(); print('Research sources:', len(links))
+        (HERE / 'check').mkdir(exist_ok=True); (HERE / 'check' / 'research.md').write_text(notes + '\n\n' + '\n'.join(links), 'utf8')
+        ex2 = (HERE / 'episodes' / 'jump-from-bus' / 'shots.js').read_text('utf8')
+        first = IG_SPEC.format(niche=NICHE, research=notes, old=S.titles(), example=ex2, secs=f'{secs - 4} to {secs + 4}', nlines=f'{max(5, secs // 6)} to {max(7, secs // 5)}')
+    else:
+        first = secs_note + SPEC.format(ideas=IDEAS, old=S.titles(), example=ex, secs=f'{secs - 5} to {secs + 5}', nlines=f'{max(5, secs // 6)} to {max(7, secs // 5)}')
+    ep, code = split(gem([{'text': first}]))
+    if False: ep, code = split(gem([{'text': secs_note + SPEC.format(ideas=IDEAS, old=S.titles(), example=ex, secs=f'{secs - 5} to {secs + 5}', nlines=f'{max(5, secs // 6)} to {max(7, secs // 5)}')}]))
     for k in range(3):
         err, files = check(ep, code)
         if not err: break
@@ -127,6 +192,7 @@ def main():
         sc, problems = score(ep, files)
         if sc < 6: sys.exit(f'Still weak ({sc}/10), not using it: {problems[:200]}')
     if not S.safe({'title': ep['title'], 'description': ep.get('teaser', ''), 'character': 'cartoon people', 'scenes': ep['lines']}): sys.exit('Safety check said no.')
+    if os.environ.get('PROFILE') == 'ig': ep['kind'] = 'ig'
     eid = re.sub(r'[^a-z0-9-]', '', ep['id'].lower())[:50] or 'episode'
     d = HERE / 'episodes' / eid; d.mkdir(parents=True, exist_ok=True)
     (d / 'shots.js').write_text(code, 'utf8'); (d / 'episode.json').write_text(json.dumps(ep, ensure_ascii=False, indent=1), 'utf8')
