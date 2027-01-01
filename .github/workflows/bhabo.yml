@@ -94,6 +94,18 @@ jobs:
         id: write
         if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule') }}
         run: |
+          # episodes Claude wrote ahead of time go first; Gemini writes only when none is waiting for this slot
+          E=$(python3 - <<'PY'
+          import json, os, pathlib
+          slot = os.environ.get('SLOT', ''); kind = 'long' if slot.startswith('night') else 'short'
+          done = {x.get('title') for x in json.load(open('titles.json')) if ' bhabo' in str(x.get('day', ''))}
+          eps = sorted((json.load(open(p)) for p in pathlib.Path('zachd/episodes').glob('*/episode.json')), key=lambda e: e['id'])
+          wait = [e['id'] for e in eps if e.get('by') == 'claude' and e.get('kind') == kind and e['title'] not in done]
+          n = int(slot[-1]) - 1 if slot[-1:].isdigit() else 0
+          print(wait[n] if n < len(wait) else '')
+          PY
+          )
+          if [ -n "$E" ]; then echo "Claude's episode: $E"; echo "episode=$E" >> $GITHUB_OUTPUT; exit 0; fi
           python zachd/write.py
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add zachd/episodes && git commit -qm "Bhabo To Jodi: new episode ($SLOT)" && for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done || true
