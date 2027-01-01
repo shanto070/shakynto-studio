@@ -1,0 +1,44 @@
+name: Reel 3D
+# "কেন?" ধাঁচের ২ মিনিটের 3D Reel, দিনে ১টা। সকাল ৬টার পরে বানায়, কারণ তখন Cloudflare এর ফ্রি ছবির সীমা নতুন থাকে, তাই ছবি পরিষ্কার হয়।
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "draft = শুধু বানাবে, পোস্ট করবে না (reel3d-preview ব্রাঞ্চে থাকবে); ফাঁকা = সময় হলে বানিয়ে পোস্ট"
+        default: ""
+  schedule:
+    - cron: "11 0-5 * * *"   # ঢাকায় সকাল ৬টা থেকে ১১টা, প্রতি ঘণ্টায় দেখে; দিনের ভিডিও হয়ে গেলে সাথে সাথে থামে
+permissions:
+  contents: write
+concurrency: ${{ startsWith(inputs.topic, 'draft') && 'reel3d-draft' || 'reel3d' }}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts skia-python==144.1
+      - run: sudo apt-get install -y -qq libegl1 libgl1 > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1)
+      - run: python reel3d.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          TOPIC: ${{ inputs.topic }}
+          MINUTES: "2"
+          DAILY_MAX: "1"
+          SLOTS: "6"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: reel3d, path: "videos/reel3d-*/video.mp4", retention-days: 5, if-no-files-found: ignore }
+      - name: Keep a draft on the reel3d-preview branch
+        if: ${{ startsWith(inputs.topic, 'draft') }}
+        run: |
+          f=$(ls videos/reel3d-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b reel3d-preview && cp /tmp/video.mp4 draft.mp4
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add draft.mp4 && git commit -qm "Reel 3D draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" reel3d-preview
+      - if: always()
+        run: bash .github/save_titles.sh "Remember today's Reel 3D video"
