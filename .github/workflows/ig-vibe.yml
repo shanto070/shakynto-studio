@@ -1,0 +1,60 @@
+name: Instagram vibe reel
+# @shakynto Instagram-এর নিজের রিল: নিজস্ব কার্টুন চরিত্র, নিজের বানানো পাঞ্জাবি/ভাংড়া ধাঁচের বিট, স্ক্রিনে একটা মজার বাংলা লাইন।
+# দিনে ২টা: সকাল ৮টা আর সন্ধ্যা ৭টার পরে (Muse গাইড মতো সকাল ৮টায় প্রথমটা)। Facebook-এ যায় না।
+on:
+  schedule:
+    - cron: "7 2,3 * * *"      # ঢাকায় সকাল ৮:০৭, ব্যাকআপ ৯:০৭
+    - cron: "7 13,14 * * *"    # সন্ধ্যা ৭:০৭, ব্যাকআপ ৮:০৭
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "শুধু বানাবে, পোস্ট করবে না (ig-preview ব্রাঞ্চে থাকবে)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency: ig-vibe
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this reel still due?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
+          python3 -c "
+          import json, datetime
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
+          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' igvibe' and x.get('ig'))
+          want = 1 if now.hour < 19 else 2
+          print('go=' + ('yes' if done < want else 'no'))" >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
+          cd zachd/engine && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: python zachd/vibe/make.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          DRAFT: ${{ (github.event_name != 'schedule' && inputs.draft) && '1' || '' }}
+      - name: Keep a draft on the ig-preview branch
+        if: ${{ github.event_name != 'schedule' && inputs.draft }}
+        run: |
+          f=$(ls videos/igvibe-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b ig-preview && cp /tmp/video.mp4 draft.mp4
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add draft.mp4 && git commit -qm "IG draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ig-preview
+      - if: ${{ always() && steps.due.outputs.go == 'yes' && (github.event_name == 'schedule' || !inputs.draft) }}
+        run: bash .github/save_titles.sh "Remember the Instagram reel"

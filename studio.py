@@ -597,9 +597,16 @@ def facebook(d, s, when, now=False):
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode() + f.read_bytes() + b'\r\n')
         vid = json.loads(http(f'https://graph-video.facebook.com/v25.0/{page}/videos', {'Content-Type': f'multipart/form-data; boundary={b}'}, b''.join(parts) + f'--{b}--\r\n'.encode()))['id']
     say(f'Facebook Page-এ গেছে: {vid}')
-    instagram(page, tok, vid, text, f)
+    th = d / 'thumbnail.jpg'
+    if th.exists():                                              # our own thumbnail as the cover, right away
+        try:
+            bd = uuid.uuid4().hex; parts = [f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in dict(access_token=tok, is_preferred='true').items()]
+            parts.append(f'--{bd}\r\nContent-Disposition: form-data; name="source"; filename="thumb.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + th.read_bytes() + b'\r\n')
+            http(FB + f'{vid}/thumbnails', {'Content-Type': f'multipart/form-data; boundary={bd}'}, b''.join(parts) + f'--{bd}--\r\n'.encode()); say('Facebook থাম্বনেল বসানো হয়েছে')
+        except Exception as e: print('Facebook thumbnail skipped:', str(e)[:200])
+    if os.environ.get('IG_CROSSPOST'): instagram(page, tok, vid, text, f)   # off: @shakynto Instagram gets its own reels (zachd/vibe)
     return vid
-def instagram(page, tok, vid, text, path=None):
+def instagram(page, tok, vid, text, path=None, thumb_ms=None):
     """Post the same video as an Instagram Reel on the Instagram profile linked to this Facebook Page (if there is one).
     The file is uploaded straight to Instagram (resumable upload). Without a local file, the Facebook copy is downloaded first. Any problem is only printed."""
     try:
@@ -614,7 +621,7 @@ def instagram(page, tok, vid, text, path=None):
             if not src: return print('Instagram: the Facebook copy was not ready, skipped')
             path = Path('/tmp/ig.mp4'); path.write_bytes(urllib.request.urlopen(src, timeout=300).read())
         data = Path(path).read_bytes()
-        r = fb_call(FB + f'{ig}/media', dict(media_type='REELS', upload_type='resumable', caption=text[:2150], share_to_feed='true', access_token=tok))
+        r = fb_call(FB + f'{ig}/media', dict(media_type='REELS', upload_type='resumable', caption=text[:2150], share_to_feed='true', access_token=tok, **({'thumb_offset': str(thumb_ms)} if thumb_ms is not None else {})))
         up = urllib.request.Request(r.get('uri') or f"https://rupload.facebook.com/ig-api-upload/v25.0/{r['id']}", data=data, method='POST',
                                     headers={'Authorization': f'OAuth {tok}', 'offset': '0', 'file_size': str(len(data))})
         print('Instagram upload:', urllib.request.urlopen(up, timeout=600).read()[:200])
