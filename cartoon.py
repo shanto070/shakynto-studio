@@ -597,7 +597,7 @@ CURIOUS = 'a "why" or "what if" question about something everyone in Bangladesh 
 EXPLAIN = '''You write short Bangla curiosity videos for Facebook Reels and YouTube, the kind that go viral in Bangladesh.
 Topic: {topic}. Do not reuse these earlier titles: {old}.
 Shape: open with the question in a way that stops scrolling; try a funny or silly idea first ("what if we just ...?") and show, step by step, what really happens
-(the dramatic moment), then explain the real reason in simple words a 12-year-old gets, then a satisfying last line that asks people to comment or share.
+(the dramatic moment), then explain the real reason in simple words a 12-year-old gets, then a satisfying last line that asks people to comment, and ends with "ফলো করো শাকিন্তো!" so they follow the Page.
 Facts must be correct and simple. If something is dangerous, say so and mark that scene "warn": true. Spoken Bangla, lively, like a friend talking. {n} scenes; each "say" is one short sentence.
 Return JSON only: {{"title": Bangla title under 70 characters that is itself the question, "thumb_text": 2 to 4 Bangla words, "thumb_art": English picture idea for the thumbnail with the host and the object,
 "description": 3 to 5 Bangla sentences, "tags": 12 to 18 tags in Bangla and English, "mood": "happy|tense|mystery|calm",
