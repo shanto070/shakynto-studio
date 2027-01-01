@@ -21,7 +21,23 @@ def pick():
     if x.get('genre') not in GENRES: x['genre'] = random.choice(GENRES)
     return x
 
-if __name__ == '__main__':
+def post_test(run):
+    """Post a video that an earlier draft run made: topic 'post:<run id>'. The story (title, text, tags) is kept in post-<run id>.json."""
+    import io, zipfile
+    s = json.loads((S.HERE / f'post-{run}.json').read_text('utf8')); repo = os.environ.get('GH_REPO', 'shanto070/shakynto-studio')
+    arts = json.loads(S.gh_get(f'https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts'))['artifacts']
+    z = zipfile.ZipFile(io.BytesIO(S.gh_get(arts[0]['archive_download_url']))); n = next(x for x in z.namelist() if x.endswith('video.mp4'))
+    d = S.OUT / f'post-{run}'; d.mkdir(parents=True, exist_ok=True); (d / 'video.mp4').write_bytes(z.read(n)); S.seo(s, d)
+    now = datetime.datetime.now(datetime.timezone.utc); x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' viral', title=s['title'], video='')
+    try: x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    except Exception as e: print('YouTube problem:', e)
+    try: x['fb'] = S.facebook(d, s, now.strftime('%Y-%m-%dT%H:%M:%SZ'), now=True)
+    except Exception as e: print('Facebook problem:', e)
+    log = json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []; S.LOG.write_text(json.dumps(log + [x], ensure_ascii=False, indent=1), 'utf8'); print('Posted:', x)
+
+if __name__ == '__main__' and os.environ.get('TOPIC', '').strip().lower().startswith('post:'):
+    S.OUT.mkdir(exist_ok=True); post_test(os.environ['TOPIC'].split(':', 1)[1].strip())
+elif __name__ == '__main__':
     S.OUT.mkdir(exist_ok=True); os.environ['MARK'] = 'viral'
     import cartoon as C
     draft = os.environ.get('TOPIC', '').strip().lower().startswith('draft')
