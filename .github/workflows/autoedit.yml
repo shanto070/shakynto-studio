@@ -1,7 +1,7 @@
 name: AutoEdit videos
 on:
   schedule:
-    - cron: "23 3-15 * * *" # ঢাকায় সকাল ৯:২৩ থেকে রাত ৯:২৩ প্রতি ঘণ্টায় দেখে; দিনে ৬টা: সকাল ৯টা, দুপুর ১২টা, বিকাল ৩টা, ৫টা, সন্ধ্যা ৭টা আর রাত ৯টার পরে
+    - cron: "23 3-15 * * *" # ঢাকায় সকাল ৯:২৩ থেকে রাত ৯:২৩ প্রতি ঘণ্টায় দেখে; দিনে ৩টা: দুপুর ১২টা, বিকাল ৫টা আর রাত ৯টার পরে
   workflow_dispatch:
     inputs:
       publish:
@@ -46,8 +46,8 @@ jobs:
           TOPIC_ID: ${{ inputs.topic }}
           CATEGORY: ${{ inputs.category }}
           WHERE: ${{ inputs.where || 'both' }}
-          DAILY_MAX: ${{ (github.event_name == 'schedule' || inputs.auto) && '6' || '' }}
-          SLOTS: "9,12,15,17,19,21"
+          DAILY_MAX: ${{ (github.event_name == 'schedule' || inputs.auto) && '3' || '' }}
+          SLOTS: "12,17,21"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: autoedit, path: "videos/autoedit-*/video.mp4", retention-days: 5, if-no-files-found: ignore }

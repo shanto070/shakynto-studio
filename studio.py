@@ -660,9 +660,9 @@ def fb_check():
         print('Key type:', t.get('type'), '| valid:', t.get('is_valid'), '| expires:', 'never' if not t.get('expires_at') else datetime.datetime.fromtimestamp(t['expires_at'], datetime.timezone.utc).date(), '| may post:', 'pages_manage_posts' in t.get('scopes', []))
     except RuntimeError as e: print('Could not read the key details:', e)
 FB_TOPIC = 'a heart-touching everyday Bangladeshi family story with a surprise at the end, about a quiet sacrifice by a father, mother or sibling'
-FB_NOTE = 'Made for Facebook Reels: the very first sentence must stop people from scrolling; the last line should make people want to share it and write in the comments.'
+FB_NOTE = 'Made for Facebook Reels: the very first sentence must stop people from scrolling; the last line should make people want to share it and write in the comments, and end with a short spoken ask to follow Shakynto (ফলো করো শাকিন্তো).'
 FB_NOTE_LONG = ('Made for a Facebook Page video of a few minutes: the very first sentence must stop people from scrolling, every minute must open a new question '
-    'so people keep watching to the end, a real surprise near the end that was prepared earlier, and the last line should make people want to share it and write in the comments.')
+    'so people keep watching to the end, a real surprise near the end that was prepared earlier, and the last line should make people want to share it and write in the comments, and end with a short spoken ask to follow Shakynto (ফলো করো শাকিন্তো).')
 def facebook_now():
     """Make one video for the Facebook Page only and post it at once: a Reel, or a longer video when MINUTES is given."""
     c = settings()

@@ -21,7 +21,7 @@ def run(category=None, topic=None, publish=True):
     cfg = yaml.safe_load(CFG.read_text("utf8"))
     if publish and os.environ.get("DAILY_MAX"):   # SLOTS: বাংলাদেশ সময়ে যে ঘণ্টাগুলোর পরে একটা করে ভিডিও যাবে
         hour = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)).hour
-        due = min(int(os.environ["DAILY_MAX"]), sum(hour >= int(h) for h in os.environ.get("SLOTS", "9,12,15,17,19,21").split(",")))
+        due = min(int(os.environ["DAILY_MAX"]), sum(hour >= int(h) for h in os.environ.get("SLOTS", "12,17,21").split(",")))
         if done_today() >= due:
             return print(f"এখন কিছু বানানোর নেই: আজ {done_today()}টা হয়েছে, এই সময় পর্যন্ত {due}টা দরকার।")
     category = category or random.choice(cfg["daily"]["categories"])

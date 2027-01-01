@@ -2,7 +2,7 @@ name: Daily 3D explainers
 on:
   workflow_dispatch:   # the clock calls it too, since GitHub often skips schedules
   schedule:
-    - cron: "37 8-17 * * *" # every hour from 14:37 to 23:37 in Dhaka; five 3D videos a day: after 14:00, 16:00, 18:00, 20:00 and 22:00
+    - cron: "37 8-17 * * *" # every hour from 14:37 to 23:37 in Dhaka; three 3D videos a day: after 14:00, 18:00 and 21:00
 permissions:
   contents: write
 concurrency: explainer   # its own line, so the clock's calls never cancel another tool's waiting run
@@ -23,8 +23,8 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           MINUTES: "1"
           KIND: "3D explainer"
-          DAILY_MAX: "5"
-          SLOTS: "14,16,18,20,22"
+          DAILY_MAX: "3"
+          SLOTS: "14,18,21"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: explainer, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
