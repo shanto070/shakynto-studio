@@ -89,8 +89,8 @@ def main():
     s = {'title': e['title'], 'format': 'short', 'yt': {'title': e['title'][:95], 'description': f"{e.get('teaser', '')}\n\n{' '.join(tags)} #Shakynto",
                                                          'tags': ', '.join([t.lstrip('#') for t in tags] + ['Shakynto', '3D Animation Bangla'])}}
     now = datetime.datetime.now(datetime.timezone.utc)
-    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' ' + MARK, title=e['title'], video='')
     where = os.environ.get('WHERE') or 'both'      # both | youtube | facebook
+    x = dict(day=(now + datetime.timedelta(hours=6)).date().isoformat() + ' ' + MARK + ('-repost' if where != 'both' else ''), title=e['title'], video='')   # a re-post does not use up the day's new episodes
     try:
         if where != 'facebook' and S.settings().get('yt'): x['video'] = S.upload(d, s, (now + datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))
     except Exception as ex: print('YouTube problem:', ex)
