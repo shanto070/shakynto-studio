@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
   actions: read
-concurrency: daily
+concurrency: ${{ startsWith(inputs.topic, 'draft') && 'viral-draft' || 'daily' }}   # a draft never waits for or cancels the daily videos
 jobs:
   make:
     runs-on: ubuntu-latest
