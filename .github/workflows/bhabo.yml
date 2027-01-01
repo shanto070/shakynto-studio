@@ -1,10 +1,19 @@
 name: Bhabo To Jodi
-# "ভাবো তো যদি" পেজের জন্য দিনে ১টা Zach D. Films ধাঁচের 3D ভিডিও, রাত ৮টার পরে।
+# "ভাবো তো যদি" পেজ, দিনে ৬টা ভিডিও:
+#   সকাল ৮টার পরে: ১টা লম্বা ভিডিও (প্রায় ৪ মিনিট), গতকালের ভিডিওগুলো জুড়ে
+#   দুপুর ১২টার পরে: ২টা ছোট শর্ট (প্রায় ৩০ সেকেন্ড)
+#   রাত ৮টার পরে: ৩টা বড় শর্ট (দেড় থেকে ২ মিনিট)
+# প্রতিটা আলাদা কাজে একসাথে তৈরি হয়; কোনোটা আগে হয়ে গেলে আবার হয় না।
 on:
   schedule:
-    - cron: "17 14-17 * * *"   # ঢাকায় রাত ৮:১৭ থেকে ১১:১৭, প্রতি ঘণ্টায় দেখে; দিনের ভিডিও হয়ে গেলে সাথে সাথে থামে
+    - cron: "17 2,3 * * *"     # ঢাকায় সকাল ৮:১৭, ব্যাকআপ ৯:১৭
+    - cron: "17 6,7 * * *"     # দুপুর ১২:১৭, ব্যাকআপ ১:১৭
+    - cron: "17 14,15 * * *"   # রাত ৮:১৭, ব্যাকআপ ৯:১৭
   workflow_dispatch:
     inputs:
+      slot:
+        description: "কোন সময়ের কাজ: ফাঁকা = একটা পরীক্ষার ভিডিও, morning / noon / night = সেই সময়ের সব"
+        default: ""
       draft:
         description: "শুধু বানাবে, পোস্ট করবে না (bhabo-preview ব্রাঞ্চে থাকবে)"
         type: boolean
@@ -20,28 +29,55 @@ on:
         description: "আগে বানানো ড্রাফটটাই পেজে পোস্ট করবে (নতুন রেন্ডার ছাড়া)"
         type: boolean
         default: false
-      auto:
-        description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই)"
-        type: boolean
-        default: false
 permissions:
   contents: write
-concurrency: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && 'bhabo-draft' || 'bhabo' }}
 jobs:
-  make:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    outputs:
+      slots: ${{ steps.p.outputs.slots }}
+      long: ${{ steps.p.outputs.long }}
+    steps:
+      - id: p
+        run: |
+          s="${{ inputs.slot }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            h=$(date -u +%H); case $h in 02|03) s=morning;; 06|07) s=noon;; *) s=night;; esac
+          fi
+          case "$s" in
+            morning) echo 'slots=[]' >> $GITHUB_OUTPUT; echo long=yes >> $GITHUB_OUTPUT;;
+            noon)    echo 'slots=["noon1","noon2"]' >> $GITHUB_OUTPUT;;
+            night)   echo 'slots=["night1","night2","night3"]' >> $GITHUB_OUTPUT;;
+            *)       echo 'slots=["test"]' >> $GITHUB_OUTPUT;;
+          esac
+          cat $GITHUB_OUTPUT
+
+  make:
+    needs: plan
+    if: ${{ needs.plan.outputs.slots != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: ${{ fromJson(needs.plan.outputs.slots) }}
+    concurrency: bhabo-${{ matrix.slot }}
+    env:
+      SLOT: ${{ matrix.slot != 'test' && matrix.slot || '' }}
+      SECONDS_LONG: ${{ startsWith(matrix.slot, 'night') && '105' || '32' }}   # রাতে দেড়-২ মিনিট, দুপুরে ছোট
+      FPS: ${{ startsWith(matrix.slot, 'night') && '24' || '30' }}
+      POSTING: ${{ (github.event_name == 'schedule' || !inputs.draft) && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Is today's video still due?
+      - name: Is this video still due?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
           python3 -c "
           import json, datetime
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
-          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' bhabo' and x.get('fb'))
-          print('go=' + ('yes' if now.hour >= 20 and done < 1 else 'no'))" >> $GITHUB_OUTPUT
+          done = any(x.get('day') == now.date().isoformat() + ' bhabo-$SLOT' and x.get('fb') for x in json.load(open('titles.json')))
+          print('go=' + ('no' if done else 'yes'))" >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
       - if: ${{ steps.due.outputs.go == 'yes' }}
         uses: actions/setup-python@v5
@@ -54,37 +90,62 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts espeakng-loader
           cd zachd/engine && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Gemini writes a new episode (when none is waiting)
+      - name: Gemini writes a new episode
         id: write
-        if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule' || inputs.auto) }}
+        if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule') }}
         run: |
-          python3 - <<'PY' > /tmp/waiting
-          import json, pathlib
-          done = {x.get('title') for x in json.load(open('titles.json')) if str(x.get('day','')).endswith('bhabo')}
-          eps = [json.load(open(p))['title'] for p in pathlib.Path('zachd/episodes').glob('*/episode.json')]
-          print(sum(1 for t in eps if t not in done))
-          PY
-          if [ "${{ inputs.new }}" != "true" ] && [ "$(cat /tmp/waiting)" != "0" ]; then echo "An episode is already waiting"; exit 0; fi
           python zachd/write.py
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add zachd/episodes && git commit -qm "Bhabo To Jodi: new episode" && (git pull -q --rebase origin main; git push -q origin HEAD:main) || true
+          git add zachd/episodes && git commit -qm "Bhabo To Jodi: new episode ($SLOT)" && for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done || true
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
-      - if: ${{ steps.due.outputs.go == 'yes' }}
+      - if: ${{ steps.due.outputs.go == 'yes' && (github.event_name != 'schedule' || steps.write.outputs.episode != '') }}   # no new episode written = nothing posted (no repeats)
         run: python zachd/make.py
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           BHABO_PAGE_ID: ${{ secrets.BHABO_PAGE_ID || '1629093013612532' }}   # ভাবো তো যদি - Bhabo To Jodi
           BHABO_PAGE_TOKEN: ${{ secrets.BHABO_PAGE_TOKEN }}
-          DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
+          DRAFT: ${{ env.POSTING != '1' && '1' || '' }}
           EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
           POST_DRAFT: ${{ inputs.post_draft && '1' || '' }}
       - name: Keep a draft on the bhabo-preview branch
-        if: ${{ github.event_name != 'schedule' && !inputs.auto && inputs.draft }}
+        if: ${{ env.POSTING != '1' }}
         run: |
           f=$(ls videos/bhabo-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
           cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b bhabo-preview && cp /tmp/video.mp4 draft.mp4
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add draft.mp4 && git commit -qm "Bhabo draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bhabo-preview
-      - if: ${{ always() && steps.due.outputs.go == 'yes' && (github.event_name == 'schedule' || inputs.auto || !inputs.draft) }}
-        run: bash .github/save_titles.sh "Remember today's Bhabo To Jodi video"
+      - if: ${{ always() && steps.due.outputs.go == 'yes' && env.POSTING == '1' }}
+        run: bash .github/save_titles.sh "Remember the Bhabo To Jodi video"
+
+  long:
+    needs: plan
+    if: ${{ needs.plan.outputs.long == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: bhabo-long
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is the morning long video still due?
+        id: due
+        run: |
+          python3 -c "
+          import json, datetime
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
+          done = any(x.get('day') == now.date().isoformat() + ' bhabo-long' and x.get('fb') for x in json.load(open('titles.json')))
+          print('go=' + ('no' if done else 'yes'))" >> $GITHUB_OUTPUT
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 playwright==1.49.1 && python -m playwright install --with-deps chromium
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: python zachd/long.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          BHABO_PAGE_ID: ${{ secrets.BHABO_PAGE_ID || '1629093013612532' }}
+          BHABO_PAGE_TOKEN: ${{ secrets.BHABO_PAGE_TOKEN }}
+      - if: ${{ always() && steps.due.outputs.go == 'yes' }}
+        run: bash .github/save_titles.sh "Remember the Bhabo To Jodi long video"

@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT)]
 from autoedit import voice as V, audio as A   # noqa: E402
 
 ENGINE = HERE / 'engine'
-MARK = 'bhabo'
+MARK = 'bhabo' + (('-' + os.environ['SLOT']) if os.environ.get('SLOT') else '')
 LOG = ROOT / 'titles.json'
 
 
@@ -22,7 +22,7 @@ def titles():
 
 def pick():
     want = os.environ.get('EPISODE', '').strip()
-    done = {x.get('title') for x in titles() if str(x.get('day', '')).endswith(MARK)}
+    done = {x.get('title') for x in titles() if ' bhabo' in str(x.get('day', ''))}
     for d in sorted((HERE / 'episodes').iterdir(), key=lambda p: p.stat().st_mtime):
         e = json.loads((d / 'episode.json').read_text('utf8'))
         if (want and e['id'] == want) or (not want and e['title'] not in done):
@@ -96,7 +96,7 @@ def main():
     sound(e, bn, pieces, d / 'sound.wav')
     env = dict(os.environ, GL='swiftshader')
     subprocess.run(['node', 'render.mjs', 'stills', f"{min(12, bn['duration'] / 2):.1f}", str(d / 'thumb')], cwd=ENGINE, env=env, check=True)
-    subprocess.run(['node', 'render.mjs', 'video', str(d / 'silent.mp4'), '30'], cwd=ENGINE, env=env, check=True)
+    subprocess.run(['node', 'render.mjs', 'video', str(d / 'silent.mp4'), os.environ.get('FPS') or '30'], cwd=ENGINE, env=env, check=True)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(d / 'silent.mp4'), '-i', str(d / 'sound.wav'), '-map', '0:v', '-map', '1:a',
                     '-vf', 'scale=1080:1920:flags=lanczos', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p',
                     '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(d / 'video.mp4')], check=True)

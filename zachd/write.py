@@ -14,10 +14,10 @@ IDEAS = ('what if you jumped at the last second in a falling lift; what if you w
          'what if you sneezed with open eyes; why ships made of iron float; could a fan cut your finger; what if a football was made of steel; '
          'could a kite lift a child; what if lightning hit a car; why a glass breaks in boiling water; what if you fell into a well of honey')
 
-SPEC = '''You write ONE new episode for the Bangla Facebook Page "ভাবো তো যদি" (Bhabo To Jodi): a 25 to 35 second vertical 3D cartoon "what if / could X stop Y" short
+SPEC = '''You write ONE new episode for the Bangla Facebook Page "ভাবো তো যদি" (Bhabo To Jodi): a {secs} second vertical 3D cartoon "what if / could X stop Y" short
 in the style of Zack D. Films, made with the three.js engine below. Pick a NEW idea (examples: {ideas}). Do not repeat: {old}.
 Script format (Bangla, spoken, natural, like a friend): a "যদি..." hook, "অনেকে ভাবে..." misconception, a "কিন্তু" twist, examples that build, the mechanism, a payoff that answers the hook,
-and the last line ends with "আরও জানতে ফলো করো ভাবো তো যদি।". 5 to 7 lines, each one or two short sentences. Facts must be correct; nothing that teaches real harm.
+and the last line ends with "আরও জানতে ফলো করো ভাবো তো যদি।". {nlines} lines, each one or two short sentences (about 2.3 Bangla words a second in total). Facts must be correct; nothing that teaches real harm.
 
 Engine (read carefully, use only what exists):
 - src/human.js: makeHuman(outfit) with outfits 'vest','chainmail','plate','knight','archer' -> {{root, setPose({{joint:[x,y,z]}}), setMouth(0..1)}}; joints pelvis spine chest neck head lSh lEl lWr rSh rEl rWr lHip lKn lAn rHip rKn rAn (+ drop). lerpPose(a,b,t). standArmor(kind).
@@ -103,7 +103,12 @@ def score(ep, files):
 
 def main():
     ex = (HERE / 'episodes' / 'armour-vs-bullet' / 'shots.js').read_text('utf8')
-    ep, code = split(gem([{'text': SPEC.format(ideas=IDEAS, old=S.titles(), example=ex)}]))
+    secs = int(os.environ.get('SECONDS_LONG') or 32)
+    area = {'night1': 'the human body or animals', 'night2': 'history, armour or weapons of the past', 'night3': 'space, the Earth or weather',
+            'noon1': 'everyday Bangladeshi things (rickshaw, pressure cooker, fan, tubewell)', 'noon2': 'machines, vehicles or engineering'}.get(os.environ.get('SLOT', ''))
+    if area: secs_note = f' Other episodes are being written at the same time, so this one MUST be about {area}.'
+    else: secs_note = ''
+    ep, code = split(gem([{'text': secs_note + SPEC.format(ideas=IDEAS, old=S.titles(), example=ex, secs=f'{secs - 5} to {secs + 5}', nlines=f'{max(5, secs // 6)} to {max(7, secs // 5)}')}]))
     for k in range(3):
         err, files = check(ep, code)
         if not err: break
