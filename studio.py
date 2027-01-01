@@ -271,7 +271,10 @@ def free_picture(prompt, w, h, path):
         JOB['free_at'] = time.time()
         try:
             b = http(url, {'User-Agent': 'shakynto-studio'}, None)
-            if b[:3] == b'\xff\xd8\xff' or b[:8] == b'\x89PNG\r\n\x1a\n': return save(path, b)
+            if b[:3] == b'\xff\xd8\xff' or b[:8] == b'\x89PNG\r\n\x1a\n':
+                im = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)   # the free service stamps its logo in the bottom corner: cut that strip off
+                if im is not None: im = cv2.resize(im[:int(im.shape[0] * .92)], (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC); b = cv2.imencode('.png', im)[1].tobytes()
+                return save(path, b)
             raise RuntimeError('not a picture')
         except RuntimeError as e:
             if k == 5: raise
