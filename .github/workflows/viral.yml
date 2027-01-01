@@ -1,7 +1,7 @@
 name: Viral videos
 on:
   schedule:
-    - cron: "53 5-17 * * *" # every hour from 11:53 to 23:53 in Dhaka; one viral-style video is due after 12:00 and one after 19:00
+    - cron: "53 5-17 * * *" # every hour from 11:53 to 23:53 in Dhaka; five viral-style videos a day, due after 12:00, 15:00, 18:00, 20:00 and 22:00
   workflow_dispatch:
     inputs:
       topic:
@@ -27,8 +27,8 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           MINUTES: "1"
           TOPIC: ${{ inputs.topic }}
-          DAILY_MAX: ${{ github.event_name == 'schedule' && '2' || '' }}
-          SLOTS: "12,19"
+          DAILY_MAX: ${{ github.event_name == 'schedule' && '5' || '' }}
+          SLOTS: "12,15,18,20,22"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: viral, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
