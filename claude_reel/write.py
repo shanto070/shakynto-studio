@@ -71,6 +71,33 @@ def check(code):
     return out[out.index('PAGE ERROR'):][:500] if 'PAGE ERROR' in out else ('' if r.returncode == 0 else out[-500:])
 
 
+LOOK = '''These are 5 frames (start to end) of a vertical 3D reel for Bangla viewers, drawn from the episode code below.
+Judge them like a strict viewer of viral Facebook reels: is the main object clearly visible, big and centred in most frames, built from recognisable parts,
+is the camera looking at it (not at empty street or sky), is nothing cut off or floating in the wrong place, does it look clean and appealing?
+Return JSON only: {{"score": 1 to 10, "problems": "short list of what to fix in the code, or empty"}}.
+```js
+{code}
+```'''
+FIXLOOK = '''Improve this episode file so the video looks better. A viewer found these problems in the rendered frames: {problems}
+Keep the same story and lines. Return the whole corrected file in one ```js block, nothing else.
+```js
+{code}
+```'''
+
+
+def look(code):
+    """Show Gemini the test frames and get a quality score; returns (score, problems)."""
+    import base64
+    parts = [{'text': LOOK.format(code=code)}]
+    for f in sorted(HERE.glob('check-*.jpg'), key=lambda f: int(f.stem.split('-')[1])):
+        parts.append({'inline_data': {'mime_type': 'image/jpeg', 'data': base64.b64encode(f.read_bytes()).decode()}})
+    r = S.gemini(f'models/{S.settings()["text_model"]}:generateContent', {'contents': [{'parts': parts}],
+                 'generationConfig': {'responseMimeType': 'application/json', 'temperature': .2}})
+    t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts'])
+    j = json.loads(t[t.index('{'):t.rindex('}') + 1])
+    return int(j.get('score', 0)), str(j.get('problems', ''))
+
+
 def main():
     ex = (HERE / 'episodes' / 'pressure-cooker-whistle.js').read_text('utf8')
     code = ask_code(PROMPT.format(objects=OBJECTS, old=S.titles(), kit=KIT, example=ex))
@@ -80,6 +107,18 @@ def main():
         print(f'Episode code problem ({k + 1}/3):', err[:200]); code = ask_code(FIX.format(err=err, code=code))
     else:
         sys.exit('Gemini could not write a working episode three times.')
+    for k in range(2):                        # quality: look at the frames, improve the code if they look weak
+        try: score, problems = look(code)
+        except Exception as ex: print('Could not judge the frames:', str(ex)[:120]); break
+        print(f'Frame check score {score}/10: {problems[:200]}')
+        if score >= 7: break
+        better = ask_code(FIXLOOK.format(problems=problems, code=code))
+        if check(better): break               # the improved code broke: keep the working one
+        code = better
+    else:
+        score, problems = look(code)
+        if score < 6: sys.exit(f'The episode still looks weak ({score}/10), not posting it: {problems[:200]}')
+    check(code)
     e = json.loads(subprocess.run(['node', '-e', f"global.window={{}};eval(require('fs').readFileSync({json.dumps(str(HERE / 'episode.js'))},'utf8'));console.log(JSON.stringify(window.EPISODE))"],
                                   capture_output=True, text=True, check=True).stdout)
     if not S.safe({'title': e['title'], 'description': e.get('teaser', ''), 'character': 'boy host', 'scenes': e['lines']}): sys.exit('Safety check said no.')
