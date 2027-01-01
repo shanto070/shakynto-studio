@@ -52,12 +52,12 @@ def rough_cut(src, dst, max_pause=0.35):
     _ff("-i", str(src), "-af", f, "-ac", "1", str(dst))
 
 
-def tts_gemini(text, out):
+def tts_gemini(text, out, voice=None):
     import studio as S
     c = S.settings()
     if not c.get("gemini_key"):
         raise RuntimeError("no gemini key")
-    S.speak(text, Path(out), c)
+    S.speak(text, Path(out), {**c, "voice": voice or c["voice"]})
 
 
 ENGINES = ["gemini", "edge", "espeak"]
@@ -73,7 +73,7 @@ def make_voice(script, work, cfg):
         while True:
             try:
                 if engine == "gemini":
-                    raw = work / f"v{i}_raw.wav"; tts_gemini(sc["say"], raw)
+                    raw = work / f"v{i}_raw.wav"; tts_gemini(sc["say"], raw, vc.get("gemini_voice"))
                 elif engine == "edge":
                     raw = work / f"v{i}_raw.mp3"; tts_edge(sc["say"], raw, vc["edge_voice"], vc.get("rate", "+0%"))
                 else:

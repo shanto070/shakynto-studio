@@ -43,7 +43,8 @@ presenter:
 
 voice:
   engine: gemini           # gemini (Studio এর কণ্ঠ) | edge (Microsoft নিউরাল বাংলা) | espeak (অফলাইন, রোবটিক)
-  edge_voice: bn-BD-NabanitaNeural
+  gemini_voice: Puck       # ছেলের প্রাণবন্ত কণ্ঠ। অন্য ছেলের কণ্ঠ: Charon (শান্ত), Fenrir (উত্তেজিত), Orus (দৃঢ়)
+  edge_voice: bn-BD-PradeepNeural   # Microsoft এর ছেলের বাংলা কণ্ঠ
   rate: "+8%"
 
 # ০৯ সাউন্ড ইফেক্ট, ১০ মিউজিক
