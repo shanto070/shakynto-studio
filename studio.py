@@ -597,30 +597,35 @@ def facebook(d, s, when, now=False):
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode() + f.read_bytes() + b'\r\n')
         vid = json.loads(http(f'https://graph-video.facebook.com/v25.0/{page}/videos', {'Content-Type': f'multipart/form-data; boundary={b}'}, b''.join(parts) + f'--{b}--\r\n'.encode()))['id']
     say(f'Facebook Page-এ গেছে: {vid}')
-    instagram(page, tok, vid, text)
+    instagram(page, tok, vid, text, f)
     return vid
-def instagram(page, tok, vid, text):
+def instagram(page, tok, vid, text, path=None):
     """Post the same video as an Instagram Reel on the Instagram profile linked to this Facebook Page (if there is one).
-    Instagram needs the video at a public address, so it uses the Facebook copy once Facebook has processed it. Any problem is only printed."""
+    The file is uploaded straight to Instagram (resumable upload). Without a local file, the Facebook copy is downloaded first. Any problem is only printed."""
     try:
         ig = json.loads(urllib.request.urlopen(FB + f'{page}?fields=instagram_business_account&access_token={tok}', timeout=60).read()).get('instagram_business_account', {}).get('id')
         if not ig: return ''
-        src = ''
-        for _ in range(60):                                        # wait up to ~15 minutes for Facebook to finish processing
-            j = json.loads(urllib.request.urlopen(FB + f'{vid}?fields=source,status&access_token={tok}', timeout=60).read())
-            src = j.get('source') or ''
-            if src: break
-            time.sleep(15)
-        if not src: return print('Instagram: the Facebook copy was not ready, skipped')
-        cap = text[:2150]
-        m = fb_call(FB + f'{ig}/media', dict(media_type='REELS', video_url=src, caption=cap, share_to_feed='true', access_token=tok))['id']
-        for _ in range(60):
-            st = json.loads(urllib.request.urlopen(FB + f'{m}?fields=status_code&access_token={tok}', timeout=60).read()).get('status_code')
-            if st == 'FINISHED': break
-            if st == 'ERROR': return print('Instagram could not process the video')
+        if not path:
+            src = ''
+            for _ in range(60):                                    # wait up to ~15 minutes for Facebook to finish processing
+                src = json.loads(urllib.request.urlopen(FB + f'{vid}?fields=source&access_token={tok}', timeout=60).read()).get('source') or ''
+                if src: break
+                time.sleep(15)
+            if not src: return print('Instagram: the Facebook copy was not ready, skipped')
+            path = Path('/tmp/ig.mp4'); path.write_bytes(urllib.request.urlopen(src, timeout=300).read())
+        data = Path(path).read_bytes()
+        r = fb_call(FB + f'{ig}/media', dict(media_type='REELS', upload_type='resumable', caption=text[:2150], share_to_feed='true', access_token=tok))
+        up = urllib.request.Request(r.get('uri') or f"https://rupload.facebook.com/ig-api-upload/v25.0/{r['id']}", data=data, method='POST',
+                                    headers={'Authorization': f'OAuth {tok}', 'offset': '0', 'file_size': str(len(data))})
+        print('Instagram upload:', urllib.request.urlopen(up, timeout=600).read()[:200])
+        m = r['id']
+        for _ in range(90):
+            st = json.loads(urllib.request.urlopen(FB + f'{m}?fields=status_code,status&access_token={tok}', timeout=60).read())
+            if st.get('status_code') == 'FINISHED': break
+            if st.get('status_code') == 'ERROR': return print('Instagram could not process the video:', st.get('status'))
             time.sleep(10)
-        r = fb_call(FB + f'{ig}/media_publish', dict(creation_id=m, access_token=tok))
-        say(f"Instagram-এ গেছে: {r.get('id')}"); return r.get('id')
+        p = fb_call(FB + f'{ig}/media_publish', dict(creation_id=m, access_token=tok))
+        say(f"Instagram-এ গেছে: {p.get('id')}"); return p.get('id')
     except Exception as e:
         print('Instagram post skipped:', str(e)[:300]); return ''
 def one(minutes, hour, now, dhaka, log, mark=''):
