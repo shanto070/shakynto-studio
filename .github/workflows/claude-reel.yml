@@ -1,0 +1,44 @@
+name: Claude Reel
+# চলমান 3D "কেন?" ভিডিও। প্রতিটা পর্বের অ্যানিমেশন Claude লেখে (claude_reel/episodes), এখানে কণ্ঠ, রেন্ডার আর পোস্ট হয়।
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "শুধু বানাবে, পোস্ট করবে না (claude-reel-preview ব্রাঞ্চে থাকবে)"
+        type: boolean
+        default: true
+      episode:
+        description: "পর্বের id (ফাঁকা = পরের না-পোস্ট-হওয়া পর্ব)"
+        default: ""
+permissions:
+  contents: write
+concurrency: ${{ inputs.draft && 'claude-reel-draft' || 'claude-reel' }}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts espeakng-loader
+      - run: cd claude_reel && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - run: python claude_reel/make.py
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          DRAFT: ${{ inputs.draft && '1' || '' }}
+          EPISODE: ${{ inputs.episode }}
+      - name: Keep a draft on the claude-reel-preview branch
+        if: ${{ inputs.draft }}
+        run: |
+          f=$(ls videos/claude-reel-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
+          cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b claude-reel-preview && cp /tmp/video.mp4 draft.mp4
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add draft.mp4 && git commit -qm "Claude Reel draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude-reel-preview
+      - if: ${{ always() && !inputs.draft }}
+        run: bash .github/save_titles.sh "Remember today's Claude Reel"
