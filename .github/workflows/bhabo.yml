@@ -70,7 +70,7 @@ jobs:
         run: python zachd/make.py
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
-          BHABO_PAGE_ID: ${{ secrets.BHABO_PAGE_ID }}
+          BHABO_PAGE_ID: ${{ secrets.BHABO_PAGE_ID || '1629093013612532' }}   # ভাবো তো যদি - Bhabo To Jodi
           BHABO_PAGE_TOKEN: ${{ secrets.BHABO_PAGE_TOKEN }}
           DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
           EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
