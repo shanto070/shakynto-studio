@@ -1,0 +1,34 @@
+name: Instagram repost
+# একটা Facebook ভিডিও (Shakynto পেজের) @shakynto Instagram-এ রিল হিসেবে পাঠায়। টোকেন পরীক্ষা আর পুরনো ভিডিও তোলার জন্য।
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Facebook ভিডিও/রিলের id"
+        required: true
+      caption:
+        description: "ক্যাপশন"
+        default: ""
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0
+      - run: |
+          python - <<'PY'
+          import os, json, urllib.request, studio as S
+          page, tok, vid = os.environ['FB_PAGE_ID'], os.environ['FB_PAGE_TOKEN'], os.environ['VID']
+          cap = os.environ.get('CAP') or json.loads(urllib.request.urlopen(S.FB + f'{vid}?fields=description&access_token={tok}').read()).get('description', '')
+          r = S.instagram(page, tok, vid, cap + '\n\nফলো করো @shakynto')
+          if not r: raise SystemExit('Instagram post failed')
+          PY
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          VID: ${{ inputs.video }}
+          CAP: ${{ inputs.caption }}
