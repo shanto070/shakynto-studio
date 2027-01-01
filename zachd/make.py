@@ -87,6 +87,10 @@ def main():
     if not e: return print('No new Bhabo To Jodi episode waiting.')
     print('Episode:', e['title'])
     d = ROOT / 'videos' / ('bhabo-' + datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')); d.mkdir(parents=True, exist_ok=True)
+    if os.environ.get('POST_DRAFT'):                        # post the video already made as a draft (bhabo-preview branch), no new render
+        subprocess.run(['git', 'fetch', '-q', '--depth', '1', 'origin', 'bhabo-preview'], cwd=ROOT, check=True)
+        (d / 'video.mp4').write_bytes(subprocess.run(['git', 'show', 'FETCH_HEAD:draft.mp4'], cwd=ROOT, capture_output=True, check=True).stdout)
+        return post(e, d)
     shutil.copy(src / 'shots.js', ENGINE / 'src' / 'shots.js')
     bn, pieces = voice(e, d / 'voice'); (ENGINE / 'bn.json').write_text(json.dumps(bn, ensure_ascii=False), 'utf8')
     sound(e, bn, pieces, d / 'sound.wav')
@@ -99,6 +103,10 @@ def main():
     th = next((d / 'thumb').glob('*.png')); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(th), str(d / 'thumbnail.jpg')], check=True)
     print('Made', d / 'video.mp4')
     if os.environ.get('DRAFT'): return
+    post(e, d)
+
+
+def post(e, d):
     if not os.environ.get('BHABO_PAGE_TOKEN'): return print('No BHABO_PAGE_TOKEN secret yet, so not posting.')
     os.environ['SHAKYNTO_FB'] = json.dumps({'page': os.environ['BHABO_PAGE_ID'], 'token': os.environ['BHABO_PAGE_TOKEN']})
     import studio as S

@@ -16,6 +16,10 @@ on:
       episode:
         description: "পর্বের id (ফাঁকা = পরের না-পোস্ট-হওয়া পর্ব)"
         default: ""
+      post_draft:
+        description: "আগে বানানো ড্রাফটটাই পেজে পোস্ট করবে (নতুন রেন্ডার ছাড়া)"
+        type: boolean
+        default: false
       auto:
         description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই)"
         type: boolean
@@ -74,6 +78,7 @@ jobs:
           BHABO_PAGE_TOKEN: ${{ secrets.BHABO_PAGE_TOKEN }}
           DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
           EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
+          POST_DRAFT: ${{ inputs.post_draft && '1' || '' }}
       - name: Keep a draft on the bhabo-preview branch
         if: ${{ github.event_name != 'schedule' && !inputs.auto && inputs.draft }}
         run: |
