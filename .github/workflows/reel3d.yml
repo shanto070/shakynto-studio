@@ -6,8 +6,7 @@ on:
       topic:
         description: "draft = শুধু বানাবে, পোস্ট করবে না (reel3d-preview ব্রাঞ্চে থাকবে); ফাঁকা = সময় হলে বানিয়ে পোস্ট"
         default: ""
-  schedule:
-    - cron: "11 0-5 * * *"   # ঢাকায় সকাল ৬টা থেকে ১১টা, প্রতি ঘণ্টায় দেখে; দিনের ভিডিও হয়ে গেলে সাথে সাথে থামে
+  # সময়সূচি বন্ধ: স্থির ছবির ভিডিও ভালো হয়নি, Claude Reel এর চলমান 3D দিয়ে বদলানো হয়েছে। হাতে চালানো যায়।
 permissions:
   contents: write
 concurrency: ${{ startsWith(inputs.topic, 'draft') && 'reel3d-draft' || 'reel3d' }}

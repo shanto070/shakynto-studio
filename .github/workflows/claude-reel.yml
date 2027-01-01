@@ -1,6 +1,8 @@
 name: Claude Reel
 # চলমান 3D "কেন?" ভিডিও। প্রতিটা পর্বের অ্যানিমেশন Claude লেখে (claude_reel/episodes), এখানে কণ্ঠ, রেন্ডার আর পোস্ট হয়।
 on:
+  schedule:
+    - cron: "23 9-14 * * *"   # ঢাকায় বিকাল ৩:২৩ থেকে রাত ৮:২৩, প্রতি ঘণ্টায় দেখে; দিনে ১টা, বিকাল ৩টার পরে (তখন Gemini এর ফ্রি সীমা নতুন থাকে)
   workflow_dispatch:
     inputs:
       draft:
@@ -10,9 +12,17 @@ on:
       episode:
         description: "পর্বের id (ফাঁকা = পরের না-পোস্ট-হওয়া পর্ব)"
         default: ""
+      new:
+        description: "আগে Gemini দিয়ে নতুন একটা পর্ব লেখাবে"
+        type: boolean
+        default: false
+      auto:
+        description: "ঘড়ি চালিয়েছে (সময়সূচির মতোই: দিনে ১টা নতুন পর্ব লিখে পোস্ট)"
+        type: boolean
+        default: false
 permissions:
   contents: write
-concurrency: ${{ inputs.draft && 'claude-reel-draft' || 'claude-reel' }}
+concurrency: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && 'claude-reel-draft' || 'claude-reel' }}
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -26,19 +36,39 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 imageio-ffmpeg==0.6.0 edge-tts espeakng-loader
       - run: cd claude_reel && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
-      - run: python claude_reel/make.py
+      - name: Is today's video still due?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
+          python3 -c "
+          import json, datetime
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
+          done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' claude-reel' and (x.get('video') or x.get('fb')))
+          print('go=' + ('yes' if now.hour >= 15 and done < 1 else 'no'))" >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+      - name: Gemini writes a new episode
+        if: ${{ steps.due.outputs.go == 'yes' && (github.event_name == 'schedule' || inputs.auto || inputs.new) }}
+        id: write
+        run: |
+          python claude_reel/write.py
+          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
+          git add claude_reel/episodes && git commit -qm "Claude Reel: new episode" && (git pull -q --rebase origin main; git push -q origin HEAD:main) || true
+        env:
+          SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
+      - if: ${{ steps.due.outputs.go == 'yes' }}
+        run: python claude_reel/make.py
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
-          DRAFT: ${{ inputs.draft && '1' || '' }}
-          EPISODE: ${{ inputs.episode }}
+          DRAFT: ${{ (github.event_name != 'schedule' && !inputs.auto && inputs.draft) && '1' || '' }}
+          EPISODE: ${{ steps.write.outputs.episode || inputs.episode }}
       - name: Keep a draft on the claude-reel-preview branch
-        if: ${{ inputs.draft }}
+        if: ${{ github.event_name != 'schedule' && !inputs.auto && inputs.draft }}
         run: |
           f=$(ls videos/claude-reel-*/video.mp4 | head -1); [ -n "$f" ] || exit 0
           cp "$f" /tmp/video.mp4; cd /tmp && rm -rf p && mkdir p && cd p && git init -q -b claude-reel-preview && cp /tmp/video.mp4 draft.mp4
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add draft.mp4 && git commit -qm "Claude Reel draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude-reel-preview
-      - if: ${{ always() && !inputs.draft }}
+      - if: ${{ always() && (github.event_name == 'schedule' || inputs.auto || !inputs.draft) }}
         run: bash .github/save_titles.sh "Remember today's Claude Reel"
