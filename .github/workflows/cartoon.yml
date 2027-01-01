@@ -1,10 +1,11 @@
 name: Daily 3D explainers
 on:
+  workflow_dispatch:   # the clock calls it too, since GitHub often skips schedules
   schedule:
     - cron: "37 8-17 * * *" # every hour from 14:37 to 23:37 in Dhaka; one 3D video is due after 14:00, the second after 18:00 and the third after 21:00
 permissions:
   contents: write
-concurrency: daily
+concurrency: explainer   # its own line, so the clock's calls never cancel another tool's waiting run
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -27,6 +28,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: explainer, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
       - if: always()
-        run: |
-          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add titles.json && git commit -m "Remember today's explainer" && git pull --rebase -q && git push || echo "Nothing new"
+        run: bash .github/save_titles.sh "Remember today's explainer"

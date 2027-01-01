@@ -1,6 +1,6 @@
 name: Clock
 # GitHub এর ফ্রি সময়সূচি প্রায়ই ঘণ্টার পর ঘণ্টা চালায় না। এই ঘড়িটা সারাদিন জেগে থেকে প্রতি ২০ মিনিটে
-# Viral আর AutoEdit কে ডাকে। ওরা নিজেরাই দেখে আজ কয়টা বাকি, কিছু বাকি না থাকলে সাথে সাথে থেমে যায়।
+# Viral, AutoEdit আর 3D explainer কে ডাকে। ওরা নিজেরাই দেখে আজ কয়টা বাকি, কিছু বাকি না থাকলে সাথে সাথে থেমে যায়।
 # প্রায় ৫ ঘণ্টা ৪০ মিনিট পর ঘড়িটা নিজেই নিজেকে আবার চালু করে, তাই থামে না।
 on:
   workflow_dispatch:
@@ -23,6 +23,7 @@ jobs:
             echo "$(TZ=Asia/Dhaka date '+%H:%M') ঢাকা: ভাইরাল আর AutoEdit কে ডাকা হচ্ছে"
             gh api -X POST repos/$R/actions/workflows/viral.yml/dispatches -f ref=main -f 'inputs[topic]=auto' || true
             gh api -X POST repos/$R/actions/workflows/autoedit.yml/dispatches -f ref=main -F 'inputs[auto]=true' || true
+            gh api -X POST repos/$R/actions/workflows/cartoon.yml/dispatches -f ref=main || true
             sleep 1200
           done
       - if: always()

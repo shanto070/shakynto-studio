@@ -6,7 +6,7 @@ import datetime, json, os, random, sys
 import studio as S
 
 GENRES = ['funny cartoon story', '3D what-if or why explainer', 'business idea or money lesson', 'farming and village skills', 'motivational true-to-life story', 'history explained simply', 'surprising science fact']
-STORY = ('funny cartoon story', 'motivational true-to-life story')
+STORY = ()   # every viral video is made in 3D now (the 2D drawn cartoon looked too plain)
 
 def pick():
     """Ask Gemini, with a web search, for one fresh idea in the genre that is most viral right now."""

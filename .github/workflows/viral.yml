@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
   actions: read
-concurrency: ${{ startsWith(inputs.topic, 'draft') && 'viral-draft' || 'daily' }}   # a draft never waits for or cancels the daily videos
+concurrency: ${{ startsWith(inputs.topic, 'draft') && 'viral-draft' || 'viral' }}   # a draft never waits for or cancels the daily videos
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -43,6 +43,4 @@ jobs:
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add draft.mp4 && git commit -qm "Viral draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" viral-preview
       - if: always()
-        run: |
-          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add titles.json && git commit -m "Remember today's viral video" && git pull --rebase -q && git push || echo "Nothing new"
+        run: bash .github/save_titles.sh "Remember today's viral video"

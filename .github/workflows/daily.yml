@@ -65,6 +65,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: video, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
       - if: always() # also after a failure, so videos already sent are not made again
-        run: |
-          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add titles.json && git commit -m "Remember today's titles" && git pull --rebase -q && git push || echo "Nothing new"
+        run: bash .github/save_titles.sh "Remember today's titles"

@@ -59,6 +59,4 @@ jobs:
           git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
           git add draft.mp4 && git commit -qm "AutoEdit draft" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" autoedit-preview
       - if: always()
-        run: |
-          git config user.name "Shakynto Studio"; git config user.email "actions@users.noreply.github.com"
-          git add titles.json && git commit -m "Remember today's AutoEdit video" && git pull --rebase -q && git push || echo "Nothing new"
+        run: bash .github/save_titles.sh "Remember today's AutoEdit video"
