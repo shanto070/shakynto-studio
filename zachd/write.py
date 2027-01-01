@@ -187,7 +187,8 @@ def main():
             ep2, code2 = split(gem([{'text': IMPROVE.format(problems=problems, ep=json.dumps(ep, ensure_ascii=False), code=code)}]))
             err, files2 = check(ep2, code2)
             if not err: ep, code, files = ep2, code2, files2
-        except Exception as ex: print('Improve failed:', str(ex)[:120])
+            else: files = check(ep, code)[1]              # the better-looking try failed: draw the kept one again
+        except Exception as ex: print('Improve failed:', str(ex)[:120]); files = check(ep, code)[1]
     else:
         sc, problems = score(ep, files)
         if sc < 6: sys.exit(f'Still weak ({sc}/10), not using it: {problems[:200]}')
