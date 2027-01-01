@@ -1,201 +1,123 @@
 {
- "title": "পাঁচ টাকার সিক্কা আর নাতনির সাইকেল",
- "thumb_text": "পাঁচ টাকার স্বপ্ন",
- "thumb_art": "Close-up of an elderly man's wrinkled hand dropping a five-rupee coin into an old rusted tin box, warm indoor lighting, emotional tone.",
- "description": "প্রতিদিন মাত্র পাঁচ টাকা জমিয়ে নাতনির সাইকেলের স্বপ্ন পূরণ করলেন এক বৃদ্ধ রিকশাওয়ালা। এই নীরব ত্যাগ আর ভালোবাসার গল্প চোখে জল এনে দেবে। ভিডিওটি শেষ পর্যন্ত দেখে আপনার মতামত কমেন্টে জানান।",
+ "title": "শীতের রাতে ভাপা পিঠার হাড়িতে দুই চোরের কাণ্ড!",
+ "thumb_text": "পিঠা চোরের ফ্যাসাদ!",
+ "thumb_art": "2D cartoon close-up of a plump, comical orange tabby cat and an agile brown squirrel trapped together inside an earthen steam pot, covered in white rice flour, wide shocked cartoon eyes, steam wafting out.",
+ "description": "শীতের রাতে গরম ভাপা পিঠা চুরি করতে গিয়ে বিড়াল ও কাঠবিড়ালির কী চরম দশা হলো দেখুন! বুড়িমার রান্নাঘরে ঢুকে দুজনে মিলে ঘটিয়ে ফেলল এক হাস্যকর কেলেঙ্কারি। ছাদের ওপর তাদের দৌড়াদৌড়ি আর শেষ মুহূর্তের বোকামি দেখে হাসি থামবে না। আপনার চেনা এমন কোনো পেটুক বন্ধু থাকলে তাকে ট্যাগ করে দিন!",
  "tags": [
-  "BanglaMotivation",
-  "ShortFilm",
-  "BanglaShorts",
-  "EmotionalStory",
-  "MotivationBangla",
-  "BanglaDrama",
-  "InspirationalBangla",
-  "FatherLove",
-  "FamilyEmotions",
-  "BanglaViral",
-  "HeartWarming",
-  "shorts"
+  "banglafunny",
+  "hasirvideo",
+  "banglacomedy",
+  "shorts",
+  "reelsbangladesh",
+  "banglameme",
+  "গ্রামবাংলা",
+  "cartoonstory",
+  "funnyvideo",
+  "bengalicomedy",
+  "viralshorts",
+  "foryou",
+  "natok",
+  "wintervibes",
+  "shakynto",
+  "catfunny"
  ],
- "mood": "sad",
- "character": "Elderly man in his late 60s with deep wrinkles, silver-grey short hair, wearing a faded cotton lungi and a worn-out blue cotton shirt.",
+ "mood": "happy",
+ "character": "Bolu, a round, chubby, mischievous orange tabby cat with huge expressive yellow cartoon eyes, a stubby striped tail, and a perpetual look of greedy anticipation.",
  "scenes": [
   {
-   "say": "প্রতিদিন পাঁচ টাকার ছোট্ট জমানো সিক্কা দিয়ে তিনি যে স্বপ্ন বুনেছিলেন, তা আজ সত্যি হওয়ার পালা!",
-   "art": "An old man sitting on the floor of a small tin-roofed room, holding a rusted tin box in his calloused hands, warm afternoon light filtering through the window, medium shot.",
+   "say": "শীতের রাতে গরম পিঠার লোভে রান্নাঘরের আড়ালে ওঁত পাতল ভুলু বিড়াল আর তার দোসর কাঠবিড়ালি কালু।",
+   "art": "Village earthen kitchen at night, warm lantern glow. A chubby orange cat and a brown squirrel peer hungrily from behind a wooden post toward a steaming mud stove where fresh vapa pitha is cooking.",
    "cast": "main",
    "move": "push",
-   "fx": "dust",
-   "stage": {
-    "place": "home",
-    "time": "day",
-    "camera": "wide",
-    "fx": "sparkle",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "kasem",
-      "at": "center",
-      "action": "hold",
-      "emotion": "happy",
-      "holds": "money"
-     }
-    ]
-   }
-  },
-  {
-   "say": "বয়সের ভারে রিকশার প্যাডেল ঘোরাতে হাত-পা কাঁপে, তবুও থামেন না বৃদ্ধ কাসেম মিয়া।",
-   "art": "Busy dusty street of a small town in Bangladesh, an elderly man in a faded blue shirt pedaling a rickshaw with immense effort, daytime, side angle medium shot.",
-   "cast": "other",
-   "move": "right",
-   "fx": "none",
-   "stage": {
-    "place": "street",
-    "time": "day",
-    "camera": "wide",
-    "fx": "none",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "kasem",
-      "at": "center",
-      "action": "hold",
-      "emotion": "sad",
-      "holds": "rickshaw"
-     }
-    ]
-   }
-  },
-  {
-   "say": "প্রতিবার ট্রিপ শেষে বাড়ি ফিরে পকেটের খুচরা পয়সাগুলো জমান ওই পুরনো টিনের কৌটায়।",
-   "art": "Inside a dim room at night, a kerosene lamp or warm bulb casting soft light, the old man dropping a coin into the slot of an old tin box, close-up shot.",
-   "cast": "main",
-   "move": "pull",
    "fx": "rays",
    "stage": {
     "place": "home",
-    "time": "evening",
-    "camera": "close",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
+    "time": "night",
+    "camera": "wide",
     "fx": "none",
     "speaker": "narrator",
     "people": [
      {
-      "id": "kasem",
-      "at": "center",
-      "action": "hold",
+      "id": "bhulu",
+      "at": "left",
+      "action": "think",
       "emotion": "thinking",
-      "holds": "money"
+      "holds": "none"
+     },
+     {
+      "id": "kalu",
+      "at": "right",
+      "action": "sit",
+      "emotion": "nervous",
+      "holds": "none"
      }
     ]
    }
   },
   {
-   "say": "নাতনি মিম স্কুলের দূর রাস্তা হেঁটে যায় দেখে বুকটা মোচড় দিয়ে ওঠে তার।",
-   "art": "A young teenage girl in a simple school uniform carrying a cloth bag, walking along a dusty village pathway, afternoon sun, medium wide shot.",
-   "cast": "other",
+   "say": "কালু ফিসফিসিয়ে বলল, 'অর্ধেক আমার! আমি ঢাকনা খুলব, তুই পিঠা তুলবি।'",
+   "art": "Kitchen window sill, the sprightly bushy-tailed brown squirrel whispers conspiratorially into the ear of the chubby orange cat, pointing paws toward the clay stove.",
+   "cast": "none",
    "move": "left",
    "fx": "none",
    "stage": {
-    "place": "street",
-    "time": "day",
-    "camera": "medium",
+    "place": "home",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
+    "time": "night",
+    "camera": "close",
     "fx": "none",
-    "speaker": "narrator",
+    "speaker": "kalu",
     "people": [
      {
-      "id": "mim",
+      "id": "kalu",
       "at": "left",
-      "action": "walk",
-      "emotion": "sad",
+      "action": "talk",
+      "emotion": "proud",
       "holds": "none"
      },
      {
-      "id": "kasem",
+      "id": "bhulu",
       "at": "right",
-      "action": "stand",
-      "emotion": "sad",
+      "action": "idle",
+      "emotion": "happy",
       "holds": "none"
      }
     ]
    }
   },
   {
-   "say": "দাদুভাই, আমার একটা সাইকেল কবে হবে গো?— অবুঝ নাতনির এই আবদারে বুক ফেটে কান্না আসে।",
-   "art": "A young girl with braided hair looking up expectantly at her smiling yet emotional grandfather inside a modest rural courtyard, evening light, medium shot.",
+   "say": "বুড়িমা চাল ধুতে একটু উঠোনে নামতেই দুজন এক লাফে গিয়ে উঠল চুলার পাশের তাকে।",
+   "art": "An elderly Bengali grandmother walking into the courtyard carrying a water pot. Bolu the cat and Kalu the squirrel leap silently onto a low wooden kitchen shelf next to the steaming stove.",
    "cast": "other",
    "move": "impact",
-   "fx": "none",
+   "fx": "speed",
    "stage": {
     "place": "home",
-    "time": "evening",
-    "camera": "close",
-    "fx": "none",
-    "speaker": "mim",
-    "people": [
-     {
-      "id": "kasem",
-      "at": "left",
-      "action": "sit",
-      "emotion": "crying",
-      "holds": "none"
-     },
-     {
-      "id": "mim",
-      "at": "right",
-      "action": "talk",
-      "emotion": "sad",
-      "holds": "none"
-     }
-    ]
-   }
-  },
-  {
-   "say": "আজ দীর্ঘ কয়েক বছরের তিলে তিলে জমানো কয়েনগুলো গুনে ফেলার সময়।",
-   "art": "The old tin box emptied on a wooden floor, piles of five and ten rupee coins scattered, the old man counting them with trembling fingers, top-down close-up shot.",
-   "cast": "main",
-   "move": "push",
-   "fx": "none",
-   "stage": {
-    "place": "home",
-    "time": "day",
-    "camera": "close",
-    "fx": "sparkle",
-    "speaker": "narrator",
-    "people": [
-     {
-      "id": "kasem",
-      "at": "center",
-      "action": "hold",
-      "emotion": "happy",
-      "holds": "money"
-     }
-    ]
-   }
-  },
-  {
-   "say": "দোকানের সামনে দাঁড়িয়ে নাতনির চকচকে নতুন সাইকেল দেখার আনন্দের চেয়ে বড় প্রাপ্তি আর কী হতে পারে!",
-   "art": "A second-hand red bicycle parked in front of a small local shop, the granddaughter sitting on the seat with wide joyful eyes while the grandfather looks on smiling with tearful eyes, bright daylight, medium shot.",
-   "cast": "other",
-   "move": "pull",
-   "fx": "none",
-   "stage": {
-    "place": "market",
-    "time": "day",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
+    "time": "night",
     "camera": "wide",
-    "fx": "hearts",
+    "fx": "none",
     "speaker": "narrator",
     "people": [
      {
-      "id": "kasem",
-      "at": "left",
-      "action": "give",
-      "emotion": "happy",
-      "holds": "gift"
+      "id": "burima",
+      "at": "far_left",
+      "action": "walk_out",
+      "emotion": "neutral",
+      "holds": "none"
      },
      {
-      "id": "mim",
+      "id": "kalu",
+      "at": "center",
+      "action": "run_in",
+      "emotion": "happy",
+      "holds": "none"
+     },
+     {
+      "id": "bhulu",
       "at": "right",
-      "action": "talk",
+      "action": "run_in",
       "emotion": "happy",
       "holds": "none"
      }
@@ -203,23 +125,162 @@
    }
   },
   {
-   "say": "ভালোবাসা মানে বড় কিছু দান করা নয়, প্রতিদিনের ছোট্ট সিক্কায় লুকিয়ে থাকা নিঃস্বার্থ ত্যাগ।",
-   "art": "The grandfather gently resting his hand on the handle of the bicycle, looking at his granddaughter with immense affection, soft golden hour lighting, cinematic close-up shot.",
-   "cast": "other",
-   "move": "up",
-   "fx": "rays",
+   "say": "হাড়ির ঢাকনা টানতেই কালুর পা পিছলে হুড়মুড় করে দুজনই পড়ল পাশে থাকা চালের গুঁড়োর গামলায়!",
+   "art": "Slapstick cartoon motion: the fat cat and squirrel lose balance and tumble upside down into a giant, wide earthen bowl filled with dry white rice flour sitting beside the stove.",
+   "cast": "main",
+   "move": "down",
+   "fx": "dust",
    "stage": {
     "place": "home",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
+    "time": "night",
+    "camera": "close",
+    "fx": "flash",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "kalu",
+      "at": "left",
+      "action": "shocked",
+      "emotion": "scared",
+      "holds": "none"
+     },
+     {
+      "id": "bhulu",
+      "at": "right",
+      "action": "shocked",
+      "emotion": "scared",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "ভয়ে-হুলুস্থুলে গামলার ভেতর দুজন একে অন্যকে আঁকড়ে ধরে শুরু করল অন্ধ মারামারি!",
+   "art": "Close-up of the clay bowl shaking violently, the cat and squirrel thrashing inside, sound effects drawn in cartoon lines, white flour puffs bursting into the air.",
+   "cast": "none",
+   "move": "impact",
+   "fx": "dust",
+   "stage": {
+    "place": "home",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
+    "time": "night",
+    "camera": "push",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "kalu",
+      "at": "left",
+      "action": "angry",
+      "emotion": "angry",
+      "holds": "none"
+     },
+     {
+      "id": "bhulu",
+      "at": "right",
+      "action": "angry",
+      "emotion": "confused",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "ধুপধাপ লাফালাফি করে গামলা থেকে ছিটকে বের হলো ধবধবে সাদা দুই আটার ভূত!",
+   "art": "The lid and bowl tilt over as Bolu the cat and Kalu the squirrel burst out, entirely coated in thick white rice flour like tiny ghosts, coughing cartoon flour clouds.",
+   "cast": "main",
+   "move": "up",
+   "fx": "dust",
+   "stage": {
+    "place": "home",
+    "setting": "a rustic mud kitchen on a cold foggy winter night, steaming clay pot on an earthen stove, wooden shelves, rice flour bowls, bamboo walls",
     "time": "night",
     "camera": "wide",
     "fx": "sparkle",
     "speaker": "narrator",
     "people": [
      {
-      "id": "kasem",
+      "id": "bhulu",
+      "at": "left",
+      "action": "shocked",
+      "emotion": "surprised",
+      "holds": "none"
+     },
+     {
+      "id": "kalu",
+      "at": "right",
+      "action": "shocked",
+      "emotion": "surprised",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "বুড়িমার হাঁকডাকে ঝাঁটার তাড়া খেয়ে দুজনে দিল টিনের চাল বেয়ে দে ছুট!",
+   "art": "Moonlit tin rooftop of a rustic mud house; the two flour-covered white critters scramble across slippery corrugation while the grandma below waves a broom and scolds them.",
+   "cast": "other",
+   "move": "right",
+   "fx": "speed",
+   "stage": {
+    "place": "rooftop",
+    "setting": "a corrugated tin roof of a village house at winter night, moonlight breaking through mist, date palm trees swaying in the chilly breeze",
+    "time": "night",
+    "camera": "wide",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "burima",
+      "at": "far_left",
+      "action": "angry",
+      "emotion": "angry",
+      "holds": "none"
+     },
+     {
+      "id": "bhulu",
       "at": "center",
-      "action": "sit",
-      "emotion": "love",
+      "action": "run_out",
+      "emotion": "scared",
+      "holds": "none"
+     },
+     {
+      "id": "kalu",
+      "at": "far_right",
+      "action": "run_out",
+      "emotion": "scared",
+      "holds": "none"
+     }
+    ]
+   }
+  },
+  {
+   "say": "গাছে উঠে হাঁপাতে গিয়ে ভুলু দেখে, পিঠা তো দূরের কথা, মুখে কামড়ে রেখেছে কালুর লেজ!",
+   "art": "Perched on a nearby coconut palm frond, Bolu the exhausted flour-white cat sits dejected, sheepishly spitting out the tip of the squirrel's bushy tail, while the furious squirrel rubs its tail and glares.",
+   "cast": "main",
+   "move": "pull",
+   "fx": "none",
+   "stage": {
+    "place": "village",
+    "setting": "a foggy village garden with a sprawling banyan tree under a dim crescent moon, dew dripping from branches into cold grass",
+    "time": "night",
+    "camera": "close",
+    "fx": "none",
+    "speaker": "narrator",
+    "people": [
+     {
+      "id": "bhulu",
+      "at": "left",
+      "action": "shocked",
+      "emotion": "confused",
+      "holds": "none"
+     },
+     {
+      "id": "kalu",
+      "at": "right",
+      "action": "sad",
+      "emotion": "sad",
       "holds": "none"
      }
     ]
