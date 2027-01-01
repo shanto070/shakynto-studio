@@ -5,10 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Type draft to only make a preview (nothing is posted). Empty: make and post one now."
+        description: "draft = only a preview; post:<run id> = post the video an earlier draft run made; empty = make and post one now."
         required: false
 permissions:
   contents: write
+  actions: read
 concurrency: daily
 jobs:
   make:
@@ -29,6 +30,8 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           DAILY_MAX: ${{ github.event_name == 'schedule' && '5' || '' }}
           SLOTS: "12,15,18,20,22"
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: viral, path: "videos/*/video.mp4", retention-days: 5, if-no-files-found: ignore }
