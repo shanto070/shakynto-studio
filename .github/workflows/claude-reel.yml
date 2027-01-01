@@ -2,7 +2,7 @@ name: Claude Reel
 # চলমান 3D "কেন?" ভিডিও। প্রতিটা পর্বের অ্যানিমেশন Claude লেখে (claude_reel/episodes), এখানে কণ্ঠ, রেন্ডার আর পোস্ট হয়।
 on:
   schedule:
-    - cron: "23 9-14 * * *"   # ঢাকায় বিকাল ৩:২৩ থেকে রাত ৮:২৩, প্রতি ঘণ্টায় দেখে; দিনে ১টা, বিকাল ৩টার পরে (তখন Gemini এর ফ্রি সীমা নতুন থাকে)
+    - cron: "23 9-17 * * *"   # ঢাকায় বিকাল ৩:২৩ থেকে রাত ১১:২৩, প্রতি ঘণ্টায় দেখে; দিনে ৩টা: বিকাল ৩টা, সন্ধ্যা ৬টা আর রাত ৯টার পরে একটা করে
   workflow_dispatch:
     inputs:
       draft:
@@ -44,7 +44,7 @@ jobs:
           import json, datetime
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
           done = sum(1 for x in json.load(open('titles.json')) if x.get('day') == now.date().isoformat() + ' claude-reel' and (x.get('video') or x.get('fb')))
-          print('go=' + ('yes' if now.hour >= 15 and done < 1 else 'no'))" >> $GITHUB_OUTPUT
+          print('go=' + ('yes' if done < sum(now.hour >= h for h in (15, 18, 21)) else 'no'))" >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
       - name: Gemini writes a new episode
         if: ${{ steps.due.outputs.go == 'yes' && (github.event_name == 'schedule' || inputs.auto || inputs.new) }}
