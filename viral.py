@@ -17,8 +17,7 @@ def pick():
          f'Do not repeat these earlier titles: {done}. '
          'Return JSON only: {"genre": one of the genres above exactly, "idea": the video idea in 1 or 2 English sentences, with the surprising angle that makes people watch, '
          '"hook": the first line in Bangla, "hashtags": 12 trending hashtags without #, Bangla and English, "why": one English sentence on why this is trending}')
-    r = S.gemini(f'models/{S.settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': q}]}], 'tools': [{'google_search': {}}], 'generationConfig': {'temperature': 1.0}})
-    x = ''.join(p.get('text', '') for p in r['candidates'][0]['content']['parts']); x = json.loads(x[x.index('{'):x.rindex('}') + 1])
+    x = S.searched(q, 1.0)
     if x.get('genre') not in GENRES: x['genre'] = random.choice(GENRES)
     return x
 
@@ -28,7 +27,7 @@ if __name__ == '__main__':
     draft = os.environ.get('TOPIC', '').strip().lower().startswith('draft')
     if os.environ.get('DAILY_MAX'):            # same once-per-slot rule as the other scheduled videos, checked before any work
         day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)); n = sum(1 for v in (json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []) if v.get('day') == day.date().isoformat() + ' viral' and (v.get('fb') or v.get('video')))
-        if n >= min(int(os.environ['DAILY_MAX']), sum(day.hour >= int(h) for h in os.environ.get('SLOTS', '12,19').split(','))): sys.exit(print(f'Today already has {n} viral videos.'))
+        if n >= min(int(os.environ['DAILY_MAX']), sum(day.hour >= int(h) for h in os.environ.get('SLOTS', '12,15,18,20,22').split(','))): sys.exit(print(f'Today already has {n} viral videos.'))
     x = pick(); S.say(f"ভাইরাল ধরন: {x['genre']} — {x.get('why', '')}"); print(json.dumps(x, ensure_ascii=False, indent=1))
     S.TRENDS['hashtags'] = list(x.get('hashtags', [])) + [h for h in S.TRENDS.get('hashtags', []) if h not in x.get('hashtags', [])]
     os.environ['KIND'] = '2D story' if x['genre'] in STORY else '3D explainer'

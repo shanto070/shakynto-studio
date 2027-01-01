@@ -85,6 +85,13 @@ def own_lessons():
             '. Least watched: ' + '; '.join(f"{x['title']} ({x['views']})" for x in low) +
             '. Make this new video closer in subject, feeling and opening to the most watched ones and unlike the least watched, without copying any of them.')
 TRENDS = {}
+def searched(q, heat):
+    """Ask Gemini with a Google web search; if the free plan does not allow search, ask the same question without it."""
+    try:
+        r = gemini(f'models/{settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': q}]}], 'tools': [{'google_search': {}}], 'generationConfig': {'temperature': heat}})
+        t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts']); return json.loads(t[t.index('{'):t.rindex('}') + 1])
+    except Exception as e:
+        print('Web search is not available now, asking without it:', str(e)[:120]); return ask_json(q.replace('Search the web for', 'From what you know, describe'), heat)
 def trends():
     """What is going viral right now among Bangla short videos on Facebook and YouTube: subjects, opening hooks, formats and hashtags. Read once a run.
     Sources: the most viewed recent Bangla Shorts from the YouTube Data API (if the key allows it), and a Gemini web search of this week's viral Reels and Shorts in Bangladesh."""
@@ -103,9 +110,7 @@ def trends():
          + (f'Here are this week\'s most viewed Bangla Shorts on YouTube with views and tags: {json.dumps(yt[:15], ensure_ascii=False)}. ' if yt else '') +
          'Return JSON only: {"subjects": 8 short English phrases, "hooks": 6 example opening lines in Bangla written in that style (new, not copied), "formats": 4 short English phrases, '
          '"hashtags": 15 hashtags without # that such viral videos use, Bangla and English, no brand or person names, "avoid": 3 short English phrases about what does not work}')
-    try:
-        r = gemini(f'models/{settings()["text_model"]}:generateContent', {'contents': [{'parts': [{'text': q}]}], 'tools': [{'google_search': {}}], 'generationConfig': {'temperature': .7}})
-        t = ''.join(x.get('text', '') for x in r['candidates'][0]['content']['parts']); TRENDS.update(json.loads(t[t.index('{'):t.rindex('}') + 1]))
+    try: TRENDS.update(searched(q, .7))
     except Exception as e: print('Trend search could not be done:', str(e)[:150])
     if yt: TRENDS.setdefault('hashtags', []); TRENDS['hashtags'] += [g for x in yt[:10] for g in x['tags'][:3]]
     if TRENDS: say('এখনকার ভাইরাল ধরন: ' + ', '.join(TRENDS.get('subjects', [])[:4]))
