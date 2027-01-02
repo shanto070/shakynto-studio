@@ -172,7 +172,7 @@ def lessons():
     return note + own_lessons()
 def write_story(topic, note, fmt, minutes=1):
     if fmt == 'long' and minutes >= 4: return write_long(topic, note, minutes)
-    old = titles(); n = '7 to 9' if fmt == 'short' else '22 to 28'; LESSONS.setdefault('text', lessons())
+    old = titles(); n = '13 to 15' if fmt == 'short' else '22 to 28'   # a short is never under one minute; LESSONS.setdefault('text', lessons())
     p = f'''You write original anime style stories in natural spoken Bangla for the YouTube channel Shakynto.
 Topic: {topic or "choose a fresh one from everyday life, folklore, friendship, courage or curiosity"}.
 The creator's own idea, which must shape the story: {note or "none given"}.
@@ -533,8 +533,25 @@ def job(fn):
 def yt_token(c):
     y = c['yt']; b = urllib.parse.urlencode(dict(client_id=y['id'], client_secret=y['secret'], refresh_token=y['refresh'], grant_type='refresh_token')).encode()
     return json.loads(http('https://oauth2.googleapis.com/token', {'Content-Type': 'application/x-www-form-urlencoded'}, b))['access_token']
+def at_least_a_minute(f):
+    """Shanto's rule: no video under one minute goes anywhere. A video of 45 to 60 seconds is slowed a little (picture and sound
+    together, pitch kept) to just over a minute; anything shorter is not posted."""
+    import subprocess
+    f = Path(f)
+    try: secs = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)], capture_output=True, text=True).stdout.strip() or 0)
+    except Exception: return
+    if secs >= 60 or not secs: return
+    if secs < 45: raise RuntimeError(f'video is only {secs:.0f} seconds, under one minute, so it is not posted')
+    k = 61.0 / secs; tmp = f.with_name('stretched.mp4')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(f), '-filter_complex', f'[0:v]setpts={k:.4f}*PTS[v];[0:a]atempo={1 / k:.4f}[a]',
+                    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
+                    '-movflags', '+faststart', str(tmp)], check=True)
+    tmp.replace(f); print(f'Made the video one minute long ({secs:.1f}s -> 61s)')
+
+
 def upload(d, s, public_at):
     """Send the video as private with a time at which YouTube makes it public. Until then it can be stopped in YouTube Studio."""
+    at_least_a_minute(d / 'video.mp4')
     tok = yt_token(settings()); f = d / 'video.mp4'; y = s['yt']
     meta = dict(snippet=dict(title=y['title'], description=y['description'] + '\n\nছবি আর কণ্ঠ AI দিয়ে তৈরি।', tags=y['tags'].split(', '), categoryId='1', defaultLanguage='bn', defaultAudioLanguage='bn'),
         status=dict(privacyStatus='private', publishAt=public_at, selfDeclaredMadeForKids=False, containsSyntheticMedia=True))
@@ -576,6 +593,7 @@ def facebook(d, s, when, now=False):
     c = fb_settings()
     if not (c and c.get('page') and c.get('token')): return ''
     page, tok, f = c['page'], c['token'], d / 'video.mp4'; y = s['yt']
+    at_least_a_minute(f)
     text = f"{y['title']}\n\n{y['description']}"
     at = int(datetime.datetime.strptime(when, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp())
     if s['format'] == 'short':
@@ -620,6 +638,7 @@ def instagram(page, tok, vid, text, path=None, thumb_ms=None):
                 time.sleep(15)
             if not src: return print('Instagram: the Facebook copy was not ready, skipped')
             path = Path('/tmp/ig.mp4'); path.write_bytes(urllib.request.urlopen(src, timeout=300).read())
+        at_least_a_minute(path)
         data = Path(path).read_bytes()
         r = fb_call(FB + f'{ig}/media', dict(media_type='REELS', upload_type='resumable', caption=text[:2150], share_to_feed='true', access_token=tok, **({'thumb_offset': str(thumb_ms)} if thumb_ms is not None else {})))
         up = urllib.request.Request(r.get('uri') or f"https://rupload.facebook.com/ig-api-upload/v25.0/{r['id']}", data=data, method='POST',

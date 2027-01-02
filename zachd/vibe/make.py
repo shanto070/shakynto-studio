@@ -70,7 +70,8 @@ def main():
     log = json.loads(S.LOG.read_text('utf8')) if S.LOG.exists() else []
     done = {x.get('title') for x in log if 'igvibe' in str(x.get('day', ''))}
     line, caption = idea(done)
-    seed = random.randrange(1000); dur = 12 + seed % 5; bpm = random.choice([96, 100, 104])
+    seed = random.randrange(1000); dur = 61 + seed % 6;   # never under one minute
+    bpm = random.choice([96, 100, 104])
     # one locked style (same character, same stage) so the page is recognisable; only the moves, beat and light colour change
     p = dict(dur=dur, bpm=bpm, shirt=0xe4572e, pants=0x1d3557, look='dusk', stage=[0xff4fa3, 0x4fd1ff, 0xffd23f][seed % 3], seed=seed, skin=0)
     src = (HERE / 'shots.js').read_text('utf8')

@@ -57,7 +57,7 @@ jobs:
           git add zachd/episodes && git commit -qm "Instagram: new reel episode" && for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 7; done || true
         env:
           PROFILE: ig
-          SECONDS_LONG: "30"
+          SECONDS_LONG: "68"
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
       - name: Make and post the reel
         if: ${{ steps.due.outputs.go == 'yes' && steps.write.outputs.episode != '' }}

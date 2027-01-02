@@ -69,7 +69,7 @@ jobs:
     concurrency: bhabo-${{ matrix.slot }}
     env:
       SLOT: ${{ matrix.slot != 'test' && matrix.slot || '' }}
-      SECONDS_LONG: ${{ startsWith(matrix.slot, 'night') && '105' || '32' }}   # রাতে দেড়-২ মিনিট, দুপুরে ছোট
+      SECONDS_LONG: ${{ startsWith(matrix.slot, 'night') && '105' || '68' }}   # রাতে দেড়-২ মিনিট, দুপুরে এক মিনিটের একটু বেশি (কোনো ভিডিও ১ মিনিটের কম না)
       FPS: ${{ startsWith(matrix.slot, 'night') && '24' || '30' }}
       POSTING: ${{ (github.event_name == 'schedule' || inputs.slot == 'auto' || !inputs.draft) && '1' || '' }}
     steps:
@@ -102,11 +102,11 @@ jobs:
           # episodes Claude wrote ahead of time go first; Gemini writes only when none is waiting for this slot
           E=$(python3 - <<'PY'
           import json, os, pathlib
-          slot = os.environ.get('SLOT', ''); kind = 'long' if slot.startswith('night') else 'short'
+          slot = os.environ.get('SLOT', ''); kind = 'long'   # short (<1 min) episodes are not used any more
           done = {x.get('title') for x in json.load(open('titles.json')) if ' bhabo' in str(x.get('day', ''))}
           eps = sorted((json.load(open(p)) for p in pathlib.Path('zachd/episodes').glob('*/episode.json')), key=lambda e: e['id'])
           wait = [e['id'] for e in eps if e.get('by') == 'claude' and e.get('kind') == kind and e['title'] not in done]
-          n = int(slot[-1]) - 1 if slot[-1:].isdigit() else 0
+          n = (int(slot[-1]) - 1 + (3 if slot.startswith('noon') else 0)) if slot[-1:].isdigit() else 0
           print(wait[n] if n < len(wait) else '')
           PY
           )

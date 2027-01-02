@@ -26,7 +26,7 @@ Each line i has E.lines[i].at (start second) and .dur (seconds), filled in from 
 PROMPT = '''You are a 3D motion designer and Bangla science writer. Write ONE new episode file for "Claude Reel", a vertical 3D Facebook Reel / YouTube Short for the channel Shakynto.
 It copies the shape of a Bangla reel that got over ten thousand reactions: "ট্রান্সফরমার ঠান্ডা করতে পানি না দিয়ে তেল ব্যবহার করা হয় কেন? 🤯⚡", where a toon 3D object is built part by part in front of you on a Dhaka street while a cartoon boy host explains.
 Pick one everyday object and a surprising "কেন?" question about it. Ideas: {objects}. Do not repeat these titles: {old}.
-Story shape in 12 to 16 lines: hook question; teaser "আর জানো কি, ..."; build the object part by part (one part per line, each part flies or drops in with bounce); turn it on and show inside (make the body see-through with opacity if needed, particles, arrows); the silly "what if" test and the dramatic result; the real reason simply; pay off the teaser; last line asks for comments and says "ফলো করো শাকিন্তো!".
+Story shape in 22 to 26 lines (the video must be longer than one minute): hook question; teaser "আর জানো কি, ..."; build the object part by part (one part per line, each part flies or drops in with bounce); turn it on and show inside (make the body see-through with opacity if needed, particles, arrows); the silly "what if" test and the dramatic result; the real reason simply; pay off the teaser; last line asks for comments and says "ফলো করো শাকিন্তো!".
 Bangla must be natural and spoken, each line one short sentence (max ~14 words), numbers in words. Facts must be correct. Set warn: true on a dangerous idea line. Give each line "key" (1-2 words copied from say) and "pops" (1 when a part lands on that line, else 0).
 
 {kit}
@@ -62,7 +62,7 @@ def check(code):
     e = json.loads(r.stdout)
     for k in ('id', 'title', 'teaser', 'hashtags', 'lines'):
         if not e.get(k): return f'EPISODE.{k} is missing'
-    if not 10 <= len(e['lines']) <= 18: return 'EPISODE.lines must have 12 to 16 lines'
+    if not 20 <= len(e['lines']) <= 28: return 'EPISODE.lines must have 22 to 26 lines'
     t, lines = .35, []
     for L in e['lines']: d = max(1.6, len(L['say']) * .075); lines.append([round(t, 2), round(d, 2)]); t += d + .32
     tm = HERE / 'check-timing.json'; tm.write_text(json.dumps({'lines': lines, 'total': t + 1}))

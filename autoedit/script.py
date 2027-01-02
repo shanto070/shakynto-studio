@@ -10,7 +10,7 @@ SCENE_TYPES = "hook, stat, big, bars, list, screen, cta"
 PROMPT = """You write scripts for viral Bangla YouTube Shorts and Facebook Reels for the channel Shakynto. Category: {category}.
 Titles already made (do not repeat these topics): {used}
 Rules:
-- 30 to 50 seconds, 5 to 8 scenes, all text in natural spoken Bangla.
+- 65 to 80 seconds (never under one minute), 11 to 14 scenes, all text in natural spoken Bangla.
 - First scene type "hook": a question or surprise that makes people stay in the first 3 seconds.
 - Last scene type "cta": ask viewers to comment, end with "ফলো করো শাকিন্তো".
 - Facts must be correct; for estimates say "প্রায়" or "আনুমানিক". No real people, brands, politics, religion disputes, medical or money advice. Original, not copied.
