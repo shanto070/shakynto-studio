@@ -44,10 +44,15 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             h=$(date -u +%H); case $h in 02|03) s=morning;; 06|07) s=noon;; *) s=night;; esac
           fi
+          if [ "$s" = "auto" ]; then            # the clock calls every 20 minutes: pick the slot by Dhaka time
+            h=$((10#$(TZ=Asia/Dhaka date +%H)))
+            if [ $h -ge 20 ]; then s=night; elif [ $h -ge 12 ]; then s=noon; elif [ $h -ge 8 ]; then s=morning; else s=none; fi
+          fi
           case "$s" in
             morning) echo 'slots=[]' >> $GITHUB_OUTPUT; echo long=yes >> $GITHUB_OUTPUT;;
             noon)    echo 'slots=["noon1","noon2"]' >> $GITHUB_OUTPUT;;
             night)   echo 'slots=["night1","night2","night3"]' >> $GITHUB_OUTPUT;;
+            none)    echo 'slots=[]' >> $GITHUB_OUTPUT;;
             *)       echo 'slots=["test"]' >> $GITHUB_OUTPUT;;
           esac
           cat $GITHUB_OUTPUT
@@ -66,13 +71,13 @@ jobs:
       SLOT: ${{ matrix.slot != 'test' && matrix.slot || '' }}
       SECONDS_LONG: ${{ startsWith(matrix.slot, 'night') && '105' || '32' }}   # রাতে দেড়-২ মিনিট, দুপুরে ছোট
       FPS: ${{ startsWith(matrix.slot, 'night') && '24' || '30' }}
-      POSTING: ${{ (github.event_name == 'schedule' || !inputs.draft) && '1' || '' }}
+      POSTING: ${{ (github.event_name == 'schedule' || inputs.slot == 'auto' || !inputs.draft) && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Is this video still due?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.slot }}" != "auto" ]; then echo "go=yes" >> $GITHUB_OUTPUT; exit 0; fi
           python3 -c "
           import json, datetime
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=6)
@@ -92,7 +97,7 @@ jobs:
           cd zachd/engine && npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Gemini writes a new episode
         id: write
-        if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule') }}
+        if: ${{ steps.due.outputs.go == 'yes' && (inputs.new || github.event_name == 'schedule' || inputs.slot == 'auto') }}
         run: |
           # episodes Claude wrote ahead of time go first; Gemini writes only when none is waiting for this slot
           E=$(python3 - <<'PY'
@@ -111,7 +116,7 @@ jobs:
           git add zachd/episodes && git commit -qm "Bhabo To Jodi: new episode ($SLOT)" && for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done || true
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
-      - if: ${{ steps.due.outputs.go == 'yes' && (github.event_name != 'schedule' || steps.write.outputs.episode != '') }}   # no new episode written = nothing posted (no repeats)
+      - if: ${{ steps.due.outputs.go == 'yes' && ((github.event_name != 'schedule' && inputs.slot != 'auto') || steps.write.outputs.episode != '') }}   # no new episode written = nothing posted (no repeats)
         run: python zachd/make.py
         env:
           SHAKYNTO_SETTINGS: ${{ secrets.SHAKYNTO_SETTINGS }}
